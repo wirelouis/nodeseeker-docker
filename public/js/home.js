@@ -1244,19 +1244,21 @@ document.addEventListener("DOMContentLoaded", function () {
 
     container.innerHTML = subs.map((sub) => `
       <div class="subscription-item" data-id="${sub.id}">
-        <div class="subscription-keywords">
-          ${keywordGroups(sub)
-            .map((k) => `<span class="tag tag-blue">${escapeHtml(k)}</span>`)
-            .join("")}
-        </div>
-        <div class="subscription-filters">
-          ${sub.exclude_keywords ? `<span class="tag tag-exclude">屏蔽：${escapeHtml(sub.exclude_keywords)}</span>` : ""}
-          ${sub.creator ? `<span class="tag">👤 ${escapeHtml(sub.creator)}</span>` : ""}
-          ${sub.category ? `<span class="tag">📂 ${getCategoryName(sub.category)}</span>` : ""}
+        <div class="subscription-content">
+          <div class="subscription-keywords">
+            ${keywordGroups(sub)
+              .map((k) => `<span class="tag tag-blue">${escapeHtml(k)}</span>`)
+              .join("")}
+          </div>
+          <div class="subscription-filters">
+            ${sub.exclude_keywords ? `<span class="tag tag-exclude">屏蔽：${escapeHtml(sub.exclude_keywords)}</span>` : ""}
+            ${sub.creator ? `<span class="tag">👤 ${escapeHtml(sub.creator)}</span>` : ""}
+            ${sub.category ? `<span class="tag">📂 ${escapeHtml(getCategoryName(sub.category))}</span>` : ""}
+          </div>
         </div>
         <div class="subscription-actions">
-          <button class="btn btn-xs edit-sub-btn" data-id="${sub.id}">编辑</button>
-          <button class="btn btn-danger btn-xs delete-sub-btn" data-id="${sub.id}">删除</button>
+          <button type="button" class="btn btn-xs edit-sub-btn" data-id="${sub.id}">编辑</button>
+          <button type="button" class="btn btn-danger btn-xs delete-sub-btn" data-id="${sub.id}">删除</button>
         </div>
       </div>
     `).join("");
