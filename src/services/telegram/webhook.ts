@@ -1,3 +1,4 @@
+import { formatKeywordGroups, parseSubscriptionCommand } from '../../utils/subscription';
 import { Context } from 'grammy';
 import { TelegramBaseService } from './base';
 import type { Post } from '../../types';
@@ -512,8 +513,7 @@ export class TelegramWebhookService extends TelegramBaseService {
 
     let text = '📋 当前订阅列表\n\n';
     subscriptions.forEach((sub, index) => {
-      const keywords = [sub.keyword1, sub.keyword2, sub.keyword3, sub.keyword4, sub.keyword5]
-        .filter(k => k && k.trim().length > 0);
+      const keywords = formatKeywordGroups(sub);
 
       text += `${index + 1}. ID:${sub.id}\n`;
 
@@ -549,29 +549,9 @@ export class TelegramWebhookService extends TelegramBaseService {
       return;
     }
 
-    // 可用 --exclude 添加逗号分隔的字面量屏蔽词。
-    const separator = args.indexOf('--exclude');
-    const keywords = separator === -1 ? args : args.slice(0, separator);
-    const excluded = separator === -1 ? '' : args.slice(separator + 1).join(' ');
-    if (keywords.length < 1 || keywords.length > 5 || keywords.some(k => k.length > 100) || excluded.length > 500 || (separator !== -1 && !excluded.trim())) {
-      await ctx.reply('请提供 1–5 个关键词（每个最多100字符），屏蔽词最多500字符。示例：/add DMIT --exclude 收,求购');
-      return;
-    }
-
     try {
-      const sub = this.dbService.createKeywordSub({
-        keyword1: keywords[0],
-        keyword2: keywords[1] || undefined,
-        keyword3: keywords[2] || undefined,
-        keyword4: keywords[3] || undefined,
-        keyword5: keywords[4] || undefined,
-        exclude_keywords: excluded || undefined
-      });
-
-      let text = `✅ 订阅添加成功！\n\nID: ${sub.id}\n关键词：${sub.keyword1}`;
-      for (const keyword of [sub.keyword2, sub.keyword3, sub.keyword4, sub.keyword5]) {
-        if (keyword) text += ` + ${keyword}`;
-      }
+      const sub = this.dbService.createKeywordSub(parseSubscriptionCommand(args));
+      let text = `✅ 订阅添加成功！\n\nID: ${sub.id}\n关键词：${formatKeywordGroups(sub).join(' AND ')}`;
       if (sub.exclude_keywords) text += `\n屏蔽词：${sub.exclude_keywords}`;
 
       await ctx.reply(text);
@@ -643,7 +623,7 @@ export class TelegramWebhookService extends TelegramBaseService {
 /stop \\- 停止推送
 /resume \\- 恢复推送
 /list \\- 列出所有订阅
-/add 关键词1 ... 关键词5 \\- 添加订阅（最多5个关键词，可用 --exclude 收,求购）
+/add 关键词1 ... 关键词5 \\- 添加订阅（最多5组关键词，可用 --or2 SJC,San Jose 添加第二组同义词，--exclude 收,求购 设置屏蔽词）
 /del 订阅ID \\- 根据订阅ID删除订阅
 /post \\- 查看最近10条文章及推送状态
 /help \\- 显示此帮助信息

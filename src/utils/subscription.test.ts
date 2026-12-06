@@ -3,7 +3,7 @@ import { Database } from 'bun:sqlite';
 import { DatabaseService } from '../services/database';
 import { MatcherService } from '../services/matcher';
 import { keywordSubSchema, keywordSubUpdateSchema } from './validation';
-import { parseExcludedKeywords, hasExcludedKeyword } from './subscription';
+import { parseExcludedKeywords, hasExcludedKeyword, parseKeywordAliases, parseSubscriptionCommand, formatKeywordGroups } from './subscription';
 import type { Post, KeywordSub, BaseConfig } from '../types';
 import { readFileSync } from 'fs';
 
@@ -40,12 +40,39 @@ describe('extended subscriptions', () => {
         expect(keywordSubSchema.safeParse({ exclude_keywords: '收' }).success).toBe(false);
         expect(keywordSubUpdateSchema.safeParse({ keyword5: '', exclude_keywords: '' }).success).toBe(true);
     });
+    it('matches any alias within one group, requires all groups and honors exclusions', () => {
+        const sub = { keyword1: 'DMIT', keyword2: '圣何塞', keyword2_aliases: 'SJC, San Jose', exclude_keywords: '收,求购' };
+        for (const title of ['出 DMIT 圣何塞', '出 DMIT sjc', '出 DMIT San Jose', '出 DMIT SJC 圣何塞']) {
+            expect(matches({...post,title,memo:''},sub)).toBe(true);
+        }
+        for (const title of ['收 DMIT SJC','出 SJC','出 DMIT LAX']) {
+            expect(matches({...post,title,memo:''},sub)).toBe(false);
+        }
+        expect(matches({...post,title:'出 DMIT',memo:'SJC'},sub)).toBe(true);
+        expect(matches({...post,title:'出 DMIT',memo:'SJC'},sub,true)).toBe(false);
+        expect(matches({...post,title:'出 DMIT SJC',memo:'求购'},sub,true)).toBe(false);
+        expect(matches({...post,title:'出 DMIT 100%',memo:''},{keyword1:'DMIT',keyword2:'rare',keyword2_aliases:'100%'})).toBe(true);
+        expect(matches({...post,title:'出 DMIT LAX',memo:''},{keyword1:'DMIT',keyword2:'rare',keyword2_aliases:'.*'})).toBe(false);
+        expect(matches({...post,title:'出 DMIT LAX',memo:''},{keyword1:'/DMIT/i',keyword2:'/LAX|SJC/i'})).toBe(true);
+    });
+    it('validates aliases and parses Telegram OR command without changing ordinary commands', () => {
+        expect(parseKeywordAliases(' SJC，sjc;San Jose')).toEqual(['SJC','San Jose']);
+        const sub = parseSubscriptionCommand(['DMIT','圣何塞','--or2','SJC,','San','Jose','--exclude','收,求购']);
+        expect(sub.keyword2_aliases).toBe('SJC, San Jose');
+        expect(formatKeywordGroups(sub)).toEqual(['DMIT','(圣何塞 OR SJC OR San Jose)']);
+        expect(parseSubscriptionCommand(['DMIT','--exclude','收']).keyword1).toBe('DMIT');
+        expect(() => parseSubscriptionCommand(['DMIT','--or2','SJC'])).toThrow();
+        expect(keywordSubSchema.safeParse({keyword1:'DMIT',keyword2_aliases:'SJC'}).success).toBe(false);
+        expect(keywordSubSchema.safeParse({keyword1:'DMIT',keyword1_aliases:'a,b,c,d,e,f'}).success).toBe(false);
+        expect(keywordSubSchema.safeParse(sub).success).toBe(true);
+    });
     it('migrates existing subscriptions and saves, edits, filters, and clears new fields', () => {
         const db = new Database(':memory:');
         try {
             db.exec(readFileSync(new URL('../database/migrations/001_initial.sql', import.meta.url), 'utf8'));
             db.exec("INSERT INTO keywords_sub (keyword1) VALUES ('old')");
             db.exec(readFileSync(new URL('../database/migrations/004_extend_keyword_subscriptions.sql', import.meta.url), 'utf8'));
+            db.exec(readFileSync(new URL('../database/migrations/006_keyword_aliases.sql', import.meta.url), 'utf8'));
             const service = new DatabaseService(db);
             expect(service.getAllKeywordSubs()[0].keyword1).toBe('old');
             const sub = service.createKeywordSub({ keyword1: 'DMIT', keyword4: '年付', keyword5: '10G', exclude_keywords: '收,求购' });
@@ -58,6 +85,12 @@ describe('extended subscriptions', () => {
             expect(updated?.keyword5).toBeNull();
             expect(updated?.exclude_keywords).toBeNull();
             expect(service.getPostsWithPagination(1, 10, { subId: sub.id }).total).toBe(2);
+            const aliasSub = service.createKeywordSub({keyword1:'DMIT',keyword2:'圣何塞',keyword2_aliases:'SJC,LAX',exclude_keywords:'收'});
+            expect(service.getPostsWithPagination(1, 10, {subId:aliasSub.id}).total).toBe(1);
+            expect(service.getKeywordSubById(aliasSub.id!)?.keyword2_aliases).toBe('SJC,LAX');
+            service.updateKeywordSub(aliasSub.id!, {keyword2_aliases:''});
+            expect(service.getPostsWithPagination(1, 10, {subId:aliasSub.id}).total).toBe(0);
+            expect(service.getKeywordSubById(aliasSub.id!)?.keyword2_aliases).toBeNull();
         } finally {
             db.close();
         }

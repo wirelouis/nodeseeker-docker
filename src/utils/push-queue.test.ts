@@ -8,7 +8,7 @@ import type { TelegramPushService } from '../services/telegram/push';
 
 function setup() {
   const db = new Database(':memory:');
-  for (const name of ['001_initial.sql','002_add_rss_config.sql','003_add_telegram_mode.sql','004_extend_keyword_subscriptions.sql','005_push_retry_queue.sql']) {
+  for (const name of ['001_initial.sql','002_add_rss_config.sql','003_add_telegram_mode.sql','004_extend_keyword_subscriptions.sql','005_push_retry_queue.sql','006_keyword_aliases.sql']) {
     db.exec(readFileSync(new URL('../database/migrations/' + name, import.meta.url), 'utf8'));
   }
   db.exec("INSERT INTO base_config (username,password,bot_token,chat_id) VALUES ('u','p','test-token','123')");

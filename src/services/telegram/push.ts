@@ -4,7 +4,7 @@ import { DatabaseService } from '../database';
 import type { Post, KeywordSub } from '../../types';
 import { logger } from '../../utils/logger';
 import { escapeHtml } from '../../utils/helpers';
-import { hasExcludedKeyword } from '../../utils/subscription';
+import { formatKeywordGroups, hasExcludedKeyword } from '../../utils/subscription';
 
 export type DeliveryResult =
   | { kind: 'sent' }
@@ -56,7 +56,7 @@ export class TelegramPushService extends TelegramBaseService {
       }
       if (hasExcludedKeyword(post, matchedSub.exclude_keywords)) return { kind: 'permanent' };
 
-      const keywords = [matchedSub.keyword1, matchedSub.keyword2, matchedSub.keyword3, matchedSub.keyword4, matchedSub.keyword5].filter(Boolean).join(' ');
+      const keywords = formatKeywordGroups(matchedSub).join(' AND ');
       const labels = [keywords ? `🎯 ${keywords}` : '', matchedSub.creator ? `👤 ${matchedSub.creator}` : '', matchedSub.category ? `🗂️ ${this.getCategoryName(matchedSub.category)}` : ''].filter(Boolean).join(' ');
       const postUrl = `https://www.nodeseek.com/post-${post.post_id}-1`;
       // HTML escaping avoids Telegram formatting errors for regex/special characters.
