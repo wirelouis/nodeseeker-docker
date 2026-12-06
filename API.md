@@ -202,7 +202,7 @@ Authorization: Bearer <token>
 **查询参数**:
 - `page`: 页码（默认: 1）
 - `limit`: 每页数量（默认: 30，最大: 100）
-- `pushStatus`: 推送状态（0: 未推送, 1: 已推送, 2: 无需推送）
+- `pushStatus`: 推送状态（0: 待匹配, 1: 已匹配未发送, 2: 未匹配, 3: 已发送）
 - `creator`: 创建者筛选
 - `category`: 分类筛选
 
@@ -234,6 +234,8 @@ Authorization: Bearer <token>
 ```
 
 ### 手动抓取 RSS
+
+与自动轮询共享在途请求；入库后触发独立推送，不等待 Telegram 确认。退避期间返回失败。
 ```http
 POST /api/rss/fetch
 Authorization: Bearer <token>
@@ -248,7 +250,7 @@ Authorization: Bearer <token>
     "updated": 0,
     "skipped": 15
   },
-  "message": "RSS 更新成功"
+  "message": "RSS 任务执行成功"
 }
 ```
 
@@ -396,15 +398,16 @@ Authorization: Bearer <token>
   "data": {
     "rssTask": {
       "running": true,
-      "nextRun": "2024-01-01T12:01:00.000Z"
-    },
-    "cleanupTask": {
-      "running": true,
-      "nextRun": "2024-01-02T02:00:00.000Z"
+      "intervalSeconds": 10,
+      "fetching": false,
+      "pushing": false,
+      "backoffUntil": null
     }
   }
 }
 ```
+
+`backoffUntil` 为 Unix 毫秒时间戳或 null。
 
 ### 手动执行 RSS 任务
 ```http
@@ -529,10 +532,13 @@ interface Post {
   memo: string;
   category: string;
   creator: string;
-  push_status: number; // 0: 未推送, 1: 已推送, 2: 无需推送
+  push_status: number; // 0: 待匹配, 1: 已匹配未发送, 2: 未匹配, 3: 已发送
   sub_id?: number;
   pub_date: string;
   push_date?: string;
+  push_retry_at?: number | null;
+  push_retry_until?: number | null;
+  push_attempts?: number;
   created_at?: string;
 }
 ```

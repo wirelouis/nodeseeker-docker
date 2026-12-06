@@ -119,6 +119,6 @@ Key variables in `.env`:
 - Always use `bun install` (not npm) - project has both lockfiles
 - Database is SQLite at `./data/nodeseeker.db`
 - Restart dev server after `bun install` (hot reload doesn't catch new deps)
-- RSS cron fetches every minute automatically in dev mode
+- RSS defaults to 60s (minimum 10s); independent push/retry tick every 2s.
 - Telegram Bot Token is optional for basic dev usage
 - No ESLint/Biome - type checking happens at build time

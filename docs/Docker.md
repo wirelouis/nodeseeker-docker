@@ -147,6 +147,12 @@ docker compose down
 - 生产环境：数据存储在 `/opt/nodeseeker/data` 目录
 
 
+## 低延迟配置
+
+已有 RSS 间隔保留，交易监控建议在网页设为 10–15 秒。默认完整请求超时 10000 毫秒，可用 `RSS_TIMEOUT` 覆盖。自动抓取与推送独立执行；失败退避，Telegram 重试队列持久化。请单容器运行并遵守服务限流。
+
+升级自动执行迁移 `005_push_retry_queue.sql`，请先备份完整 SQLite 数据目录。已使用本 Fork 的 Compose 无需改镜像地址，直接 `docker compose pull nodeseeker && docker compose up -d --no-deps nodeseeker`。
+
 ## 监控和日志
 
 ### 查看日志
@@ -154,9 +160,6 @@ docker compose down
 ```bash
 # 查看应用日志
 docker compose logs -f nodeseeker
-
-# 查看 Nginx 日志
-docker compose logs -f nginx
 
 # 查看所有服务日志
 docker compose logs -f

@@ -14,14 +14,14 @@ const envSchema = z.object({
   DATABASE_PATH: z.string().default("./data/nodeseeker.db"),
 
   // RSS
-  RSS_TIMEOUT: z.string().transform(Number).default("30000"),
+  RSS_TIMEOUT: z.string().default("10000").transform(Number).pipe(z.number().int().min(1000).max(120000)),
   RSS_CHECK_ENABLED: z
     .string()
     .transform((val) => val !== "false")
     .default("true"),
 
   // Telegram (Optional)
-  TELEGRAM_WEBHOOK_URL: z.string().url().optional(),
+  TELEGRAM_WEBHOOK_URL: z.preprocess(value => value === "" ? undefined : value, z.string().url().optional()),
 
   // CORS
   CORS_ORIGINS: z.string().default("http://localhost:3010"),

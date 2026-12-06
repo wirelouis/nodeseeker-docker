@@ -4,7 +4,6 @@ import { serveStatic } from 'hono/bun';
 import { loadEnvConfig, getEnvConfig } from './config/env';
 import { DatabaseService } from './services/database';
 import { AuthService } from './services/auth';
-import { SchedulerService } from './services/scheduler';
 import { DatabaseMigrator } from './database/migrate';
 import { renderer } from './renderer';
 import { logger } from './utils/logger';
@@ -23,7 +22,6 @@ type Bindings = {}
 type Variables = {
   dbService: DatabaseService;
   authService: AuthService;
-  schedulerService: SchedulerService;
 }
 
 const app = new Hono<{ Bindings: Bindings; Variables: Variables }>();
@@ -375,51 +373,6 @@ app.post('/api/db/init', async (c) => {
     return c.json({
       success: false,
       message: `数据库初始化失败: ${error}`
-    }, 500);
-  }
-});
-
-// 定时任务状态端点
-app.get('/api/scheduler/status', (c) => {
-  try {
-    const schedulerService = c.get('schedulerService');
-    if (!schedulerService) {
-      return c.json({
-        success: false,
-        message: '定时任务服务未启动'
-      }, 503);
-    }
-    
-    const status = schedulerService.getStatus();
-    return c.json({
-      success: true,
-      data: status
-    });
-  } catch (error) {
-    return c.json({
-      success: false,
-      message: `获取定时任务状态失败: ${error}`
-    }, 500);
-  }
-});
-
-// 手动执行 RSS 任务端点
-app.post('/api/scheduler/rss/run', async (c) => {
-  try {
-    const schedulerService = c.get('schedulerService');
-    if (!schedulerService) {
-      return c.json({
-        success: false,
-        message: '定时任务服务未启动'
-      }, 503);
-    }
-    
-    const result = await schedulerService.manualRSSTask();
-    return c.json(result);
-  } catch (error) {
-    return c.json({
-      success: false,
-      message: `执行 RSS 任务失败: ${error}`
     }, 500);
   }
 });
