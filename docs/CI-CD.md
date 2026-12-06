@@ -8,6 +8,7 @@
 
 工作流在以下情况下自动触发：
 
+- **手动构建**: Actions → Docker Build and Push → Run workflow
 - **推送到主分支**: `main`, `develop`
 - **创建标签**: `v*` (如 v1.0.0, v2.1.3)
 - **Pull Request**: 向 `main` 分支提交 PR
@@ -42,24 +43,24 @@
 
 ### 📦 镜像仓库
 
-镜像推送到 GitHub Container Registry:
+本 Fork 镜像推送到 GitHub Container Registry（原作者 Docker Hub 发布任务不会在 Fork 中执行）:
 ```
-ghcr.io/{username}/{repository}:latest
+ghcr.io/wirelouis/nodeseeker-docker:latest
 ```
 
 ### 🔧 本地使用
 
 ```bash
 # 拉取最新镜像
-docker pull ghcr.io/{username}/nodeseeker-docker:latest
+docker pull ghcr.io/wirelouis/nodeseeker-docker:latest
 
 # 运行容器
 docker run -d \
   --name nodeseeker \
   -p 3010:3010 \
-  -v ./data:/app/data \
+  -v ./data:/usr/src/app/data \
   -e JWT_SECRET=your-secret-key \
-  ghcr.io/{username}/nodeseeker-docker:latest
+  ghcr.io/wirelouis/nodeseeker-docker:latest
 ```
 
 ### ⚡ 性能优化

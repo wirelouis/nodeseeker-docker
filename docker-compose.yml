@@ -2,7 +2,7 @@ version: '3.8'
 
 services:
   nodeseeker:
-    build: .
+    image: ${NODESEEKER_IMAGE:-ghcr.io/wirelouis/nodeseeker-docker:latest}
     container_name: nodeseeker-app
     restart: unless-stopped
     ports:

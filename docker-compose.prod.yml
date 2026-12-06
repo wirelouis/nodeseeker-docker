@@ -3,9 +3,7 @@ version: '3.8'
 
 services:
   nodeseeker:
-    build: 
-      context: .
-      dockerfile: Dockerfile
+    image: ${NODESEEKER_IMAGE:-ghcr.io/wirelouis/nodeseeker-docker:latest}
     container_name: nodeseeker-app-prod
     restart: unless-stopped
     ports:

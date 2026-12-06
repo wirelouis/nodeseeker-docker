@@ -1,8 +1,8 @@
 # NodeSeeker Docker
 
-[![Docker Build](https://github.com/ljnchn/NodeSeeker-docker/actions/workflows/docker-build.yml/badge.svg)](https://github.com/ljnchn/NodeSeeker-docker/actions/workflows/docker-build.yml)
+[![Docker Build](https://github.com/wirelouis/nodeseeker-docker/actions/workflows/docker-build.yml/badge.svg)](https://github.com/wirelouis/nodeseeker-docker/actions/workflows/docker-build.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Docker Hub](https://img.shields.io/docker/v/ersichub/nodeseeker?label=Docker%20Hub)](https://hub.docker.com/r/ersichub/nodeseeker)
+[![GHCR](https://img.shields.io/badge/GHCR-latest-blue)](https://github.com/wirelouis/nodeseeker-docker/pkgs/container/nodeseeker-docker)
 [![Bun](https://img.shields.io/badge/Bun-1.0+-ff69b4.svg)](https://bun.sh/)
 
 基于 **Bun + Hono.js + SQLite** 的 NodeSeek 社区 RSS 监控与 Telegram 推送系统。
@@ -28,25 +28,38 @@ docker run -d \
   --name nodeseeker \
   -p 3010:3010 \
   -v nodeseeker_data:/usr/src/app/data \
-  ersichub/nodeseeker:latest
+  --restart unless-stopped \
+  ghcr.io/wirelouis/nodeseeker-docker:latest
 ```
 
-访问 http://localhost:3010，首次使用时创建管理员账户即可。
+访问 http://localhost:3010，首次使用时创建管理员账户即可。镜像由本 Fork 的 GitHub Actions 构建；首次发布后若镜像仍为私有，请在 GitHub Packages 中设置公开可见性，或登录 GHCR 后拉取。
+
+### 从原版升级（保留数据）
+
+先确认新版镜像已发布并能拉取，再更新现有容器；不要删除原数据库卷。
+
+```bash
+docker pull ghcr.io/wirelouis/nodeseeker-docker:latest
+docker inspect nodeseeker --format '{{range .Mounts}}{{println .Type .Source .Destination}}{{end}}'
+```
+
+若原版是按上方默认 `docker run` 命令部署、容器名为 `nodeseeker`、数据卷为 `nodeseeker_data`，可按 [无损升级步骤](docs/Docker.md#从原版升级保留数据) 更换镜像。若使用 Compose，只修改原 Compose 文件中的 `image`（并移除原 `build` 配置），保持原项目名、数据卷、端口、环境变量和网络不变，执行 `docker compose pull nodeseeker` 和 `docker compose up -d --no-deps nodeseeker`。
 
 ### Docker Compose
 
 ```bash
-git clone https://github.com/ljnchn/NodeSeeker-docker.git
-cd NodeSeeker-docker
+git clone https://github.com/wirelouis/nodeseeker-docker.git
+cd nodeseeker-docker
 
 # （可选）配置环境变量
 cp .env.example .env
 
 # 启动
-docker-compose up -d
+docker compose pull
+docker compose up -d
 ```
 
-> 生产环境请使用 `docker-compose -f docker-compose.prod.yml up -d`，详见 [Docker 部署文档](docs/Docker.md)。
+> 生产环境请使用 `docker compose -f docker-compose.prod.yml up -d`，详见 [Docker 部署文档](docs/Docker.md)。
 
 ### 本地开发
 
