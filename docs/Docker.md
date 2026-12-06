@@ -153,7 +153,7 @@ docker compose down
 
 升级自动执行尚未执行的迁移（包括 `005_push_retry_queue.sql`、`006_keyword_aliases.sql`），请先备份完整 SQLite 数据目录。已使用本 Fork 的 Compose 无需改镜像地址，直接 `docker compose pull nodeseeker && docker compose up -d --no-deps nodeseeker`。
 
-关键词别名为选填项，进入订阅管理后展开 **关键词别名（OR）** 即可配置。旧规则保持原样；请刷新网页以加载新版 PWA 静态资源。
+其他叫法为选填项，进入订阅管理后展开 **其他叫法**，点击对应关键词右侧的添加或编辑即可配置，最后保存订阅。旧规则保持原样；请刷新网页以加载新版 PWA 静态资源。
 
 ## 监控和日志
 

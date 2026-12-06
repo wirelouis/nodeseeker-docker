@@ -211,31 +211,78 @@ export const HomePage: FC = () => {
               </div>
             </div>
             <details id="keywordAliasSettings" class="sub-alias-settings">
-              <summary>关键词别名（OR） <span id="keywordAliasCount" class="sub-alias-count">可选</span></summary>
+              <summary>其他叫法 <span id="keywordAliasCount" class="sub-alias-count">选填</span></summary>
               <div class="sub-alias-body">
-                <small class="sub-exclude-hint">同一个关键词有多种叫法时，可在这里添加别名。原词和别名只需匹配其中一个，其他关键词仍需匹配。每项最多 5 个别名，用逗号分隔。</small>
-                <p id="keywordAliasEmpty" class="sub-exclude-hint">填写上方的关键词后，即可添加别名。</p>
+                <small class="sub-exclude-hint">为关键词添加其他叫法，匹配任意一个即可。</small>
+                <p id="keywordAliasEmpty" class="sub-exclude-hint">先填写上方的关键词。</p>
+                <div class="sub-alias-list">
                 <div id="keywordAliasRow1" class="sub-alias-row" hidden>
-                  <label class="sub-form-label" id="keywordAliasLabel1" for="keywordAlias1">关键词 1</label>
-                  <input type="text" id="keywordAlias1" class="input-field" placeholder="添加其他叫法" maxlength="600" />
+                  <div class="sub-alias-line">
+                    <span id="keywordAliasLabel1" class="sub-alias-keyword">关键词 1</span>
+                    <div id="keywordAliasTags1" class="sub-alias-tags"></div>
+                    <button type="button" id="keywordAliasToggle1" class="sub-alias-toggle" aria-controls="keywordAliasEditor1" aria-expanded="false">+ 添加</button>
+                  </div>
+                  <div id="keywordAliasEditor1" class="sub-alias-editor" hidden>
+                    <input type="text" id="keywordAlias1" aria-labelledby="keywordAliasLabel1" class="input-field" placeholder="输入其他叫法，用逗号分隔" maxlength="600" />
+                    <div class="sub-alias-editor-actions">
+                      <button type="button" id="keywordAliasDone1" class="btn btn-xs">完成</button>
+                    </div>
+                  </div>
                 </div>
                 <div id="keywordAliasRow2" class="sub-alias-row" hidden>
-                  <label class="sub-form-label" id="keywordAliasLabel2" for="keywordAlias2">关键词 2</label>
-                  <input type="text" id="keywordAlias2" class="input-field" placeholder="添加其他叫法" maxlength="600" />
+                  <div class="sub-alias-line">
+                    <span id="keywordAliasLabel2" class="sub-alias-keyword">关键词 2</span>
+                    <div id="keywordAliasTags2" class="sub-alias-tags"></div>
+                    <button type="button" id="keywordAliasToggle2" class="sub-alias-toggle" aria-controls="keywordAliasEditor2" aria-expanded="false">+ 添加</button>
+                  </div>
+                  <div id="keywordAliasEditor2" class="sub-alias-editor" hidden>
+                    <input type="text" id="keywordAlias2" aria-labelledby="keywordAliasLabel2" class="input-field" placeholder="输入其他叫法，用逗号分隔" maxlength="600" />
+                    <div class="sub-alias-editor-actions">
+                      <button type="button" id="keywordAliasDone2" class="btn btn-xs">完成</button>
+                    </div>
+                  </div>
                 </div>
                 <div id="keywordAliasRow3" class="sub-alias-row" hidden>
-                  <label class="sub-form-label" id="keywordAliasLabel3" for="keywordAlias3">关键词 3</label>
-                  <input type="text" id="keywordAlias3" class="input-field" placeholder="添加其他叫法" maxlength="600" />
+                  <div class="sub-alias-line">
+                    <span id="keywordAliasLabel3" class="sub-alias-keyword">关键词 3</span>
+                    <div id="keywordAliasTags3" class="sub-alias-tags"></div>
+                    <button type="button" id="keywordAliasToggle3" class="sub-alias-toggle" aria-controls="keywordAliasEditor3" aria-expanded="false">+ 添加</button>
+                  </div>
+                  <div id="keywordAliasEditor3" class="sub-alias-editor" hidden>
+                    <input type="text" id="keywordAlias3" aria-labelledby="keywordAliasLabel3" class="input-field" placeholder="输入其他叫法，用逗号分隔" maxlength="600" />
+                    <div class="sub-alias-editor-actions">
+                      <button type="button" id="keywordAliasDone3" class="btn btn-xs">完成</button>
+                    </div>
+                  </div>
                 </div>
                 <div id="keywordAliasRow4" class="sub-alias-row" hidden>
-                  <label class="sub-form-label" id="keywordAliasLabel4" for="keywordAlias4">关键词 4</label>
-                  <input type="text" id="keywordAlias4" class="input-field" placeholder="添加其他叫法" maxlength="600" />
+                  <div class="sub-alias-line">
+                    <span id="keywordAliasLabel4" class="sub-alias-keyword">关键词 4</span>
+                    <div id="keywordAliasTags4" class="sub-alias-tags"></div>
+                    <button type="button" id="keywordAliasToggle4" class="sub-alias-toggle" aria-controls="keywordAliasEditor4" aria-expanded="false">+ 添加</button>
+                  </div>
+                  <div id="keywordAliasEditor4" class="sub-alias-editor" hidden>
+                    <input type="text" id="keywordAlias4" aria-labelledby="keywordAliasLabel4" class="input-field" placeholder="输入其他叫法，用逗号分隔" maxlength="600" />
+                    <div class="sub-alias-editor-actions">
+                      <button type="button" id="keywordAliasDone4" class="btn btn-xs">完成</button>
+                    </div>
+                  </div>
                 </div>
                 <div id="keywordAliasRow5" class="sub-alias-row" hidden>
-                  <label class="sub-form-label" id="keywordAliasLabel5" for="keywordAlias5">关键词 5</label>
-                  <input type="text" id="keywordAlias5" class="input-field" placeholder="添加其他叫法" maxlength="600" />
+                  <div class="sub-alias-line">
+                    <span id="keywordAliasLabel5" class="sub-alias-keyword">关键词 5</span>
+                    <div id="keywordAliasTags5" class="sub-alias-tags"></div>
+                    <button type="button" id="keywordAliasToggle5" class="sub-alias-toggle" aria-controls="keywordAliasEditor5" aria-expanded="false">+ 添加</button>
+                  </div>
+                  <div id="keywordAliasEditor5" class="sub-alias-editor" hidden>
+                    <input type="text" id="keywordAlias5" aria-labelledby="keywordAliasLabel5" class="input-field" placeholder="输入其他叫法，用逗号分隔" maxlength="600" />
+                    <div class="sub-alias-editor-actions">
+                      <button type="button" id="keywordAliasDone5" class="btn btn-xs">完成</button>
+                    </div>
+                  </div>
                 </div>
-                <div class="sub-alias-preview"><span class="sub-form-label">关键词匹配条件</span><div id="keywordAliasPreview"></div></div>
+                </div>
+                <div id="keywordAliasPreviewBox" class="sub-alias-preview" hidden><span class="sub-form-label">匹配条件</span><div id="keywordAliasPreview"></div></div>
               </div>
             </details>
             <div class="sub-form-row">

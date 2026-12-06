@@ -1565,13 +1565,24 @@
   color: var(--danger);
 }
 
-/* Optional OR keyword aliases: collapsed by default, native keyboard accessible disclosure. */
+/* Compact, optional keyword aliases. */
 .sub-alias-settings { border: 1px solid var(--border-color, rgba(128,128,128,.25)); border-radius: var(--radius-md); min-width: 0; }
 .sub-alias-settings summary { cursor: pointer; padding: 10px 12px; font-size: 13px; font-weight: 500; color: var(--text-primary); }
 .sub-alias-count { float: right; color: var(--text-muted); font-size: 12px; font-weight: 400; }
 .sub-alias-body { padding: 0 12px 12px; display: flex; flex-direction: column; gap: 10px; }
-.sub-alias-row { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
-.sub-alias-row[hidden], #keywordAliasEmpty[hidden] { display: none !important; }
-.sub-alias-row .input-field { width: 100%; min-width: 0; box-sizing: border-box; }
+.sub-alias-list { display: flex; flex-direction: column; min-width: 0; }
+.sub-alias-row { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 8px 0; }
+.sub-alias-row + .sub-alias-row:not([hidden]) { border-top: 1px solid var(--border-color, rgba(128,128,128,.15)); }
+.sub-alias-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.sub-alias-keyword { font-size: 13px; font-weight: 500; color: var(--text-primary); overflow-wrap: anywhere; max-width: 100%; }
+.sub-alias-tags { display: flex; flex: 1 1 0; align-items: center; justify-content: flex-end; flex-wrap: wrap; min-width: 0; gap: 4px; }
+.sub-alias-tag { font-size: 12px; line-height: 1.4; padding: 3px 7px; border-radius: 6px; background: var(--bg-hover, rgba(128,128,128,.12)); color: var(--text-primary); overflow-wrap: anywhere; max-width: 100%; }
+.sub-alias-toggle { flex-shrink: 0; margin-left: auto; padding: 5px 7px; border: 0; border-radius: 5px; background: transparent; color: var(--text-secondary, var(--text-primary)); font: inherit; font-size: 12px; cursor: pointer; }
+.sub-alias-toggle:hover, .sub-alias-toggle:focus-visible { background: var(--bg-hover, rgba(128,128,128,.12)); color: var(--text-primary); }
+.sub-alias-editor { display: flex; flex-direction: column; gap: 6px; }
+.sub-alias-editor .input-field { width: 100%; min-width: 0; box-sizing: border-box; }
+.sub-alias-editor-actions { display: flex; justify-content: flex-end; }
+.sub-alias-row[hidden], .sub-alias-editor[hidden], #keywordAliasEmpty[hidden], #keywordAliasPreviewBox[hidden] { display: none !important; }
 .sub-alias-preview { padding-top: 8px; border-top: 1px solid var(--border-color, rgba(128,128,128,.25)); overflow-wrap: anywhere; font-size: 12px; line-height: 1.6; }
+.sub-alias-preview #keywordAliasPreview { margin-top: 3px; }
 .subscription-keywords .tag, .post-sub-tags .tag { white-space: normal; overflow-wrap: anywhere; max-width: 100%; }

@@ -1104,6 +1104,7 @@ document.addEventListener("DOMContentLoaded", function () {
   // 订阅管理
   // ============================================
   let editingSubscriptionId = null;
+  let activeAliasEditor = 0;
 
   function parseAliases(value) {
     const seen = new Set();
@@ -1135,27 +1136,85 @@ document.addEventListener("DOMContentLoaded", function () {
     return data;
   }
 
+  function aliasWords(data, i) {
+    const keyword = data["keyword" + i];
+    return parseAliases(data["keyword" + i + "_aliases"]).filter(word => word.toLowerCase() !== keyword.toLowerCase());
+  }
+
+  function validateAliasEditor(i) {
+    if (!i) return true;
+    const input = document.getElementById("keywordAlias" + i);
+    const aliases = parseAliases(input.value);
+    if (aliases.length > 5 || aliases.some(word => word.length > 100) || input.value.trim().length > 600) {
+      document.getElementById("keywordAliasSettings").open = true;
+      activeAliasEditor = i;
+      refreshKeywordAliases();
+      input.focus();
+      Toast.warning("最多添加 5 个其他叫法，每个不超过 100 字符");
+      return false;
+    }
+    return true;
+  }
+
+  function openAliasEditor(i) {
+    if (activeAliasEditor && activeAliasEditor !== i && !validateAliasEditor(activeAliasEditor)) return;
+    activeAliasEditor = i;
+    refreshKeywordAliases();
+    if (i) {
+      const input = document.getElementById("keywordAlias" + i);
+      input.focus();
+    }
+  }
+
+  function finishAliasEditor(i) {
+    if (!validateAliasEditor(i)) return;
+    const input = document.getElementById("keywordAlias" + i);
+    input.value = aliasWords(readKeywordForm(), i).join(", ");
+    activeAliasEditor = 0;
+    refreshKeywordAliases();
+    document.getElementById("keywordAliasToggle" + i).focus();
+  }
+
   function refreshKeywordAliases() {
     const data = readKeywordForm();
-    let count = 0;
+    let configured = 0;
     let active = 0;
+    if (activeAliasEditor && !data["keyword" + activeAliasEditor]) activeAliasEditor = 0;
     for (let i = 1; i <= 5; i++) {
       const keyword = data["keyword" + i];
       const row = document.getElementById("keywordAliasRow" + i);
       row.hidden = !keyword;
+      const editor = document.getElementById("keywordAliasEditor" + i);
+      const toggle = document.getElementById("keywordAliasToggle" + i);
+      const editing = !!keyword && activeAliasEditor === i;
+      editor.hidden = !editing;
+      toggle.setAttribute("aria-expanded", String(editing));
+      const tags = document.getElementById("keywordAliasTags" + i);
+      tags.replaceChildren();
       if (keyword) {
         active++;
-        count += parseAliases(data["keyword" + i + "_aliases"]).filter(word => word.toLowerCase() !== keyword.toLowerCase()).length;
-        document.getElementById("keywordAliasLabel" + i).textContent = "「" + keyword + "」";
+        const aliases = aliasWords(data, i);
+        if (aliases.length) configured++;
+        document.getElementById("keywordAliasLabel" + i).textContent = keyword;
+        toggle.textContent = editing ? "收起" : aliases.length ? "编辑" : "+ 添加";
+        toggle.setAttribute("aria-label", editing ? "收起 " + keyword + " 的编辑框" : (aliases.length ? "编辑 " : "添加 ") + keyword + " 的其他叫法");
+        for (const alias of aliases) {
+          const tag = document.createElement("span");
+          tag.className = "sub-alias-tag";
+          tag.textContent = alias;
+          tags.appendChild(tag);
+        }
       }
     }
     document.getElementById("keywordAliasEmpty").hidden = active > 0;
-    document.getElementById("keywordAliasCount").textContent = count ? "已添加 " + count + " 个别名" : "可选";
-    document.getElementById("keywordAliasPreview").textContent = keywordGroups(data, "", true).join(" 且 ") || "尚未填写关键词";
+    document.getElementById("keywordAliasCount").textContent = configured ? configured + " 项已设置" : "选填";
+    document.getElementById("keywordAliasPreviewBox").hidden = !active;
+    document.getElementById("keywordAliasPreview").textContent = keywordGroups(data, "", true).join(" 且 ");
   }
 
   function resetSubscriptionForm() {
     editingSubscriptionId = null;
+    activeAliasEditor = 0;
     document.getElementById('addSubForm').reset();
     document.getElementById("keywordAliasSettings").open = false;
     refreshKeywordAliases();
@@ -1207,6 +1266,7 @@ document.addEventListener("DOMContentLoaded", function () {
         const sub = subs.find(item => String(item.id) === btn.dataset.id);
         if (!sub) return;
         editingSubscriptionId = sub.id;
+        activeAliasEditor = 0;
         for (let i = 1; i <= 5; i++) {
           document.getElementById("keyword" + i).value = sub["keyword" + i] || "";
           document.getElementById("keywordAlias" + i).value = sub["keyword" + i + "_aliases"] || "";
@@ -1246,7 +1306,19 @@ document.addEventListener("DOMContentLoaded", function () {
   function initSubscriptions() {
     for (let i = 1; i <= 5; i++) {
       document.getElementById("keyword" + i)?.addEventListener("input", refreshKeywordAliases);
-      document.getElementById("keywordAlias" + i)?.addEventListener("input", refreshKeywordAliases);
+      const input = document.getElementById("keywordAlias" + i);
+      input?.addEventListener("input", refreshKeywordAliases);
+      input?.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" && !event.isComposing && event.keyCode !== 229) {
+          event.preventDefault();
+          finishAliasEditor(i);
+        }
+      });
+      document.getElementById("keywordAliasToggle" + i)?.addEventListener("click", () => {
+        if (activeAliasEditor === i) finishAliasEditor(i);
+        else openAliasEditor(i);
+      });
+      document.getElementById("keywordAliasDone" + i)?.addEventListener("click", () => finishAliasEditor(i));
     }
     refreshKeywordAliases();
     document.getElementById("cancelSubEditBtn")?.addEventListener("click", resetSubscriptionForm);
@@ -1267,13 +1339,7 @@ document.addEventListener("DOMContentLoaded", function () {
       }
 
       for (let i = 1; i <= 5; i++) {
-        const aliases = parseAliases(data["keyword" + i + "_aliases"]);
-        if (aliases.length > 5 || aliases.some(word => word.length > 100)) {
-          document.getElementById("keywordAliasSettings").open = true;
-          document.getElementById("keywordAlias" + i).focus();
-          Toast.warning("每个关键词最多添加 5 个别名，每个别名不超过 100 字符");
-          return;
-        }
+        if (data["keyword" + i] && !validateAliasEditor(i)) return;
       }
 
       const isEditing = editingSubscriptionId !== null;
