@@ -1,6 +1,7 @@
 name: Docker Build and Push
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - main
@@ -15,7 +16,7 @@ on:
 env:
   GHCR_REGISTRY: ghcr.io
   DOCKERHUB_REGISTRY: docker.io
-  GHCR_IMAGE_NAME: ljnchn/nodeseeker-docker
+  GHCR_IMAGE_NAME: ${{ github.repository }}
   DOCKERHUB_IMAGE_NAME: ersichub/nodeseeker
 
 jobs:
@@ -56,7 +57,7 @@ jobs:
         uses: actions/cache@v3
         with:
           path: ~/.bun/install/cache
-          key: ${{ runner.os }}-bun-${{ hashFiles('**/bun.lockb') }}
+          key: ${{ runner.os }}-bun-${{ hashFiles('**/bun.lock') }}
           restore-keys: |
             ${{ runner.os }}-bun-
 
@@ -143,7 +144,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Log in to Docker Hub (only for main & tags)
-        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+        if: github.repository == 'ljnchn/NodeSeeker-docker' && github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
         uses: docker/login-action@v3
         with:
           registry: ${{ env.DOCKERHUB_REGISTRY }}
@@ -162,7 +163,7 @@ jobs:
             type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
 
       - name: Extract metadata for Docker Hub
-        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+        if: github.repository == 'ljnchn/NodeSeeker-docker' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
         id: meta-dockerhub
         uses: docker/metadata-action@v5
         with:
@@ -185,7 +186,7 @@ jobs:
           cache-to: type=gha,ref=${{ env.GHCR_REGISTRY }}/${{ env.GHCR_IMAGE_NAME }}:cache,mode=max
 
       - name: Build and push to Docker Hub
-        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+        if: github.repository == 'ljnchn/NodeSeeker-docker' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
         id: build-dockerhub
         uses: docker/build-push-action@v5
         with:
@@ -200,7 +201,7 @@ jobs:
     name: Create Release & Attach Docker Info
     runs-on: ubuntu-latest
     needs: docker
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.repository == 'ljnchn/NodeSeeker-docker' && startsWith(github.ref, 'refs/tags/v')
     permissions:
       contents: write
       packages: write
