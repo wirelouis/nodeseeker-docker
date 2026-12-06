@@ -160,7 +160,11 @@ jobs:
           docker exec nodeseeker-ci bun -e '
             import { Database } from "bun:sqlite";
             const db = new Database("/usr/src/app/data/nodeseeker.db", {readonly:true});
-            if (!db.query("SELECT filename FROM migrations WHERE filename = ?").get("005_push_retry_queue.sql")) process.exit(1);
+            for (const migration of ["005_push_retry_queue.sql", "006_keyword_aliases.sql"]) {
+              if (!db.query("SELECT filename FROM migrations WHERE filename = ?").get(migration)) process.exit(1);
+            }
+            const columns = db.query("PRAGMA table_info(keywords_sub)").all().map(c => c.name);
+            if (![1,2,3,4,5].every(i => columns.includes("keyword" + i + "_aliases"))) process.exit(1);
             db.close();
           '
 

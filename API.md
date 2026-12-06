@@ -145,6 +145,11 @@ Authorization: Bearer <token>
       "keyword3": null,
       "keyword4": null,
       "keyword5": null,
+      "keyword1_aliases": null,
+      "keyword2_aliases": "K8s, Kubernetes",
+      "keyword3_aliases": null,
+      "keyword4_aliases": null,
+      "keyword5_aliases": null,
       "exclude_keywords": "收,求购",
       "creator": null,
       "category": "tech",
@@ -167,9 +172,21 @@ Content-Type: application/json
   "keyword3": "部署",
   "keyword4": "",
   "keyword5": "",
+  "keyword2_aliases": "Container",
   "exclude_keywords": "收,求购",
   "creator": "admin",
   "category": "tech"
+}
+```
+
+**OR 同义词参数**：`keyword1_aliases` 至 `keyword5_aliases` 为可选字符串，每组最多 5 个去重后的字面量同义词，每词最多 100 字符，字段最多 600 字符。使用中英文逗号、分号或换行分隔。主关键词和同组同义词为 OR，不同组为 AND；屏蔽词仍优先。新增订阅时同义词必须对应非空主关键词。PUT 更新时省略字段表示保留，传入空字符串清除；清除主关键词时自动清除其同义词，若同时提供非空同义词则返回 400。查询响应中未设置的同义词可能为 null。
+
+```json
+{
+  "keyword1": "DMIT",
+  "keyword2": "圣何塞",
+  "keyword2_aliases": "SJC, San Jose",
+  "exclude_keywords": "收,求购"
 }
 ```
 
@@ -552,6 +569,11 @@ interface KeywordSub {
   keyword3?: string;
   keyword4?: string;
   keyword5?: string;
+  keyword1_aliases?: string;
+  keyword2_aliases?: string;
+  keyword3_aliases?: string;
+  keyword4_aliases?: string;
+  keyword5_aliases?: string;
   exclude_keywords?: string;
   creator?: string;
   category?: string;

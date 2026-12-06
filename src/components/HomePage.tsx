@@ -210,6 +210,34 @@ export const HomePage: FC = () => {
                 <input type="text" id="keyword5" class="input-field" placeholder="关键词5" maxlength="100" />
               </div>
             </div>
+            <details id="keywordAliasSettings" class="sub-alias-settings">
+              <summary>OR 同义词设置 <span id="keywordAliasCount" class="sub-alias-count">可选</span></summary>
+              <div class="sub-alias-body">
+                <small class="sub-exclude-hint">每个关键词可添加最多 5 个同义词，组内任意匹配，组间全部匹配。用逗号分隔。</small>
+                <p id="keywordAliasEmpty" class="sub-exclude-hint">请先填写一个关键词。</p>
+                <div id="keywordAliasRow1" class="sub-alias-row" hidden>
+                  <label class="sub-form-label" id="keywordAliasLabel1" for="keywordAlias1">关键词 1 的同义词</label>
+                  <input type="text" id="keywordAlias1" class="input-field" placeholder="例如：SJC, San Jose" maxlength="600" />
+                </div>
+                <div id="keywordAliasRow2" class="sub-alias-row" hidden>
+                  <label class="sub-form-label" id="keywordAliasLabel2" for="keywordAlias2">关键词 2 的同义词</label>
+                  <input type="text" id="keywordAlias2" class="input-field" placeholder="例如：SJC, San Jose" maxlength="600" />
+                </div>
+                <div id="keywordAliasRow3" class="sub-alias-row" hidden>
+                  <label class="sub-form-label" id="keywordAliasLabel3" for="keywordAlias3">关键词 3 的同义词</label>
+                  <input type="text" id="keywordAlias3" class="input-field" placeholder="例如：SJC, San Jose" maxlength="600" />
+                </div>
+                <div id="keywordAliasRow4" class="sub-alias-row" hidden>
+                  <label class="sub-form-label" id="keywordAliasLabel4" for="keywordAlias4">关键词 4 的同义词</label>
+                  <input type="text" id="keywordAlias4" class="input-field" placeholder="例如：SJC, San Jose" maxlength="600" />
+                </div>
+                <div id="keywordAliasRow5" class="sub-alias-row" hidden>
+                  <label class="sub-form-label" id="keywordAliasLabel5" for="keywordAlias5">关键词 5 的同义词</label>
+                  <input type="text" id="keywordAlias5" class="input-field" placeholder="例如：SJC, San Jose" maxlength="600" />
+                </div>
+                <div class="sub-alias-preview"><span class="sub-form-label">匹配规则</span><div id="keywordAliasPreview"></div></div>
+              </div>
+            </details>
             <div class="sub-form-row">
               <div class="sub-form-group">
                 <label class="sub-form-label" for="excludeKeywords">屏蔽词（可选）</label>

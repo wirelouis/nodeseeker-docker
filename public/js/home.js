@@ -315,8 +315,7 @@ document.addEventListener("DOMContentLoaded", function () {
     let keywordTagsHtml = "";
     if (showStatus && post.sub_id) {
       const parts = [];
-      [post.sub_keyword1, post.sub_keyword2, post.sub_keyword3, post.sub_keyword4, post.sub_keyword5]
-        .filter((k) => k)
+      keywordGroups(post, "sub_")
         .forEach((k) => parts.push(`<span class="tag tag-blue">${escapeHtml(k)}</span>`));
       if (parts.length > 0) {
         keywordTagsHtml = `<span class="post-sub-tags">${parts.join("")}</span>`;
@@ -1085,7 +1084,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
     filterSubscription.innerHTML = '<option value="">全部订阅</option>';
     subs.forEach((sub) => {
-      const keywords = [sub.keyword1, sub.keyword2, sub.keyword3, sub.keyword4, sub.keyword5].filter(Boolean).join(", ");
+      const keywords = keywordGroups(sub).join(" AND ");
       const extra = [
         sub.creator ? `👤${sub.creator}` : "",
         sub.category ? `📂${getCategoryName(sub.category)}` : "",
@@ -1106,9 +1105,60 @@ document.addEventListener("DOMContentLoaded", function () {
   // ============================================
   let editingSubscriptionId = null;
 
+  function parseAliases(value) {
+    const seen = new Set();
+    return String(value || "").split(/[,，;；\r\n]+/).map(word => word.trim()).filter(word => {
+      const key = word.toLowerCase();
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }
+
+  function keywordGroups(sub, prefix = "") {
+    return [1, 2, 3, 4, 5].flatMap(i => {
+      const keyword = String(sub[prefix + "keyword" + i] || "").trim();
+      if (!keyword) return [];
+      const aliases = parseAliases(sub[prefix + "keyword" + i + "_aliases"])
+        .filter(word => word.toLowerCase() !== keyword.toLowerCase());
+      return [aliases.length ? "(" + [keyword, ...aliases].join(" OR ") + ")" : keyword];
+    });
+  }
+
+  function readKeywordForm() {
+    const data = {};
+    for (let i = 1; i <= 5; i++) {
+      const keyword = document.getElementById("keyword" + i).value.trim();
+      data["keyword" + i] = keyword;
+      data["keyword" + i + "_aliases"] = keyword ? document.getElementById("keywordAlias" + i).value.trim() : "";
+    }
+    return data;
+  }
+
+  function refreshKeywordAliases() {
+    const data = readKeywordForm();
+    let count = 0;
+    let active = 0;
+    for (let i = 1; i <= 5; i++) {
+      const keyword = data["keyword" + i];
+      const row = document.getElementById("keywordAliasRow" + i);
+      row.hidden = !keyword;
+      if (keyword) {
+        active++;
+        count += parseAliases(data["keyword" + i + "_aliases"]).filter(word => word.toLowerCase() !== keyword.toLowerCase()).length;
+        document.getElementById("keywordAliasLabel" + i).textContent = keyword + " 的同义词";
+      }
+    }
+    document.getElementById("keywordAliasEmpty").hidden = active > 0;
+    document.getElementById("keywordAliasCount").textContent = count ? count + " 个同义词" : "可选";
+    document.getElementById("keywordAliasPreview").textContent = keywordGroups(data).join(" AND ") || "尚未填写关键词";
+  }
+
   function resetSubscriptionForm() {
     editingSubscriptionId = null;
     document.getElementById('addSubForm').reset();
+    document.getElementById("keywordAliasSettings").open = false;
+    refreshKeywordAliases();
     document.getElementById('saveSubBtn').textContent = '添加订阅';
     document.getElementById('cancelSubEditBtn').style.display = 'none';
   }
@@ -1136,8 +1186,7 @@ document.addEventListener("DOMContentLoaded", function () {
     container.innerHTML = subs.map((sub) => `
       <div class="subscription-item" data-id="${sub.id}">
         <div class="subscription-keywords">
-          ${[sub.keyword1, sub.keyword2, sub.keyword3, sub.keyword4, sub.keyword5]
-            .filter((k) => k)
+          ${keywordGroups(sub)
             .map((k) => `<span class="tag tag-blue">${escapeHtml(k)}</span>`)
             .join("")}
         </div>
@@ -1160,7 +1209,10 @@ document.addEventListener("DOMContentLoaded", function () {
         editingSubscriptionId = sub.id;
         for (let i = 1; i <= 5; i++) {
           document.getElementById("keyword" + i).value = sub["keyword" + i] || "";
+          document.getElementById("keywordAlias" + i).value = sub["keyword" + i + "_aliases"] || "";
         }
+        document.getElementById("keywordAliasSettings").open = false;
+        refreshKeywordAliases();
         document.getElementById("excludeKeywords").value = sub.exclude_keywords || "";
         document.getElementById("subCreator").value = sub.creator || "";
         document.getElementById("subCategory").value = sub.category || "";
@@ -1192,17 +1244,18 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   function initSubscriptions() {
+    for (let i = 1; i <= 5; i++) {
+      document.getElementById("keyword" + i)?.addEventListener("input", refreshKeywordAliases);
+      document.getElementById("keywordAlias" + i)?.addEventListener("input", refreshKeywordAliases);
+    }
+    refreshKeywordAliases();
     document.getElementById("cancelSubEditBtn")?.addEventListener("click", resetSubscriptionForm);
     // 添加或编辑订阅
     document.getElementById("addSubForm")?.addEventListener("submit", async (e) => {
       e.preventDefault();
 
       const data = {
-        keyword1: document.getElementById("keyword1").value.trim(),
-        keyword2: document.getElementById("keyword2").value.trim(),
-        keyword3: document.getElementById("keyword3").value.trim(),
-        keyword4: document.getElementById("keyword4").value.trim(),
-        keyword5: document.getElementById("keyword5").value.trim(),
+        ...readKeywordForm(),
         exclude_keywords: document.getElementById("excludeKeywords").value.trim(),
         creator: document.getElementById("subCreator").value.trim(),
         category: document.getElementById("subCategory").value,
@@ -1211,6 +1264,16 @@ document.addEventListener("DOMContentLoaded", function () {
       if (!data.keyword1 && !data.keyword2 && !data.keyword3 && !data.keyword4 && !data.keyword5 && !data.creator && !data.category) {
         Toast.warning("请至少填写一个条件");
         return;
+      }
+
+      for (let i = 1; i <= 5; i++) {
+        const aliases = parseAliases(data["keyword" + i + "_aliases"]);
+        if (aliases.length > 5 || aliases.some(word => word.length > 100)) {
+          document.getElementById("keywordAliasSettings").open = true;
+          document.getElementById("keywordAlias" + i).focus();
+          Toast.warning("每个关键词最多添加5个同义词，每个不超过100字符");
+          return;
+        }
       }
 
       const isEditing = editingSubscriptionId !== null;

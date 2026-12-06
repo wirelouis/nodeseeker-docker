@@ -1,3 +1,4 @@
+import { validAliasValue, hasOrphanAliases } from './subscription';
 import { z } from 'zod';
 
 // 基础配置验证 Schema
@@ -41,12 +42,18 @@ export const postSchema = z.object({
 });
 
 // 关键词订阅验证 Schema
+const aliasSchema = z.string().max(600).refine(validAliasValue, '每组最多5个同义词，每个最多100字符').optional();
 export const keywordSubSchema = z.object({
     keyword1: z.string().max(100, '关键词1不能超过100个字符').optional(),
     keyword2: z.string().max(100, '关键词2不能超过100个字符').optional(),
     keyword3: z.string().max(100, '关键词3不能超过100个字符').optional(),
     keyword4: z.string().max(100, '关键词4不能超过100个字符').optional(),
     keyword5: z.string().max(100, '关键词5不能超过100个字符').optional(),
+    keyword1_aliases: aliasSchema,
+    keyword2_aliases: aliasSchema,
+    keyword3_aliases: aliasSchema,
+    keyword4_aliases: aliasSchema,
+    keyword5_aliases: aliasSchema,
     exclude_keywords: z.string().max(500, '屏蔽词不能超过500个字符').optional(),
     creator: z.string().max(100, '创建者不能超过100个字符').optional(),
     category: z.string().max(100, '分类不能超过100个字符').optional(),
@@ -55,7 +62,9 @@ export const keywordSubSchema = z.object({
     {
         message: '至少需要提供一个关键词或过滤条件',
     }
-);
+).refine(data => !hasOrphanAliases(data), {
+    message: 'OR 同义词必须对应已填写的关键词',
+});
 
 // 关键词订阅更新验证 Schema
 export const keywordSubUpdateSchema = z.object({
@@ -64,6 +73,11 @@ export const keywordSubUpdateSchema = z.object({
     keyword3: z.string().max(100).optional(),
     keyword4: z.string().max(100).optional(),
     keyword5: z.string().max(100).optional(),
+    keyword1_aliases: aliasSchema,
+    keyword2_aliases: aliasSchema,
+    keyword3_aliases: aliasSchema,
+    keyword4_aliases: aliasSchema,
+    keyword5_aliases: aliasSchema,
     exclude_keywords: z.string().max(500).optional(),
     creator: z.string().max(100).optional(),
     category: z.string().max(100).optional(),

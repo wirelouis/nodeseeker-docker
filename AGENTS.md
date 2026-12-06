@@ -120,5 +120,6 @@ Key variables in `.env`:
 - Database is SQLite at `./data/nodeseeker.db`
 - Restart dev server after `bun install` (hot reload doesn't catch new deps)
 - RSS defaults to 60s (minimum 10s); independent push/retry tick every 2s.
+- Subscription rules: up to five AND groups with up to five literal OR aliases per nonempty primary keyword; primary regex support and exclusion priority are unchanged.
 - Telegram Bot Token is optional for basic dev usage
 - No ESLint/Biome - type checking happens at build time

@@ -1564,3 +1564,14 @@
   background: var(--danger-alpha);
   color: var(--danger);
 }
+
+/* Optional OR keyword aliases: collapsed by default, native keyboard accessible disclosure. */
+.sub-alias-settings { border: 1px solid var(--border-color, rgba(128,128,128,.25)); border-radius: var(--radius-md); min-width: 0; }
+.sub-alias-settings summary { cursor: pointer; padding: 10px 12px; font-size: 13px; font-weight: 500; color: var(--text-primary); }
+.sub-alias-count { float: right; color: var(--text-muted); font-size: 12px; font-weight: 400; }
+.sub-alias-body { padding: 0 12px 12px; display: flex; flex-direction: column; gap: 10px; }
+.sub-alias-row { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.sub-alias-row[hidden], #keywordAliasEmpty[hidden] { display: none !important; }
+.sub-alias-row .input-field { width: 100%; min-width: 0; box-sizing: border-box; }
+.sub-alias-preview { padding-top: 8px; border-top: 1px solid var(--border-color, rgba(128,128,128,.25)); overflow-wrap: anywhere; font-size: 12px; line-height: 1.6; }
+.subscription-keywords .tag, .post-sub-tags .tag { white-space: normal; overflow-wrap: anywhere; max-width: 100%; }

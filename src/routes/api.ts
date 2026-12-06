@@ -1,3 +1,4 @@
+import { hasOrphanAliases, KEYWORD_FIELDS } from '../utils/subscription';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { DatabaseService } from '../services/database';
@@ -325,7 +326,17 @@ apiRoutes.put('/subscriptions/:id',
             if (!existing) {
                 return c.json(createErrorResponse('订阅不存在'), 404);
             }
+            // Clearing a primary keyword clears its stored aliases unless aliases were explicitly supplied.
+            for (const field of KEYWORD_FIELDS) {
+                const aliasField = `${field}_aliases`;
+                if (validatedData[field] !== undefined && !validatedData[field]?.trim() && validatedData[aliasField] === undefined) {
+                    validatedData[aliasField] = '';
+                }
+            }
             const merged = { ...existing, ...validatedData };
+            if (hasOrphanAliases(merged)) {
+                return c.json(createErrorResponse('OR 同义词必须对应已填写的关键词'), 400);
+            }
             if (![merged.keyword1, merged.keyword2, merged.keyword3, merged.keyword4, merged.keyword5, merged.creator, merged.category].some(value => value?.trim())) {
                 return c.json(createErrorResponse('至少需要提供一个关键词或过滤条件'), 400);
             }
