@@ -2,7 +2,7 @@ import type { Database } from 'bun:sqlite';
 import { createDatabaseConnection } from '../config/database';
 import type { BaseConfig, Post, KeywordSub } from '../types';
 import { logger } from '../utils/logger';
-import { parseExcludedKeywords } from '../utils/subscription';
+import { getKeywordGroups, parseExcludedKeywords } from '../utils/subscription';
 
 export class DatabaseService {
   private queryCache: Map<string, { data: any; timestamp: number; ttl: number }>;
@@ -397,13 +397,12 @@ export class DatabaseService {
       if (filters.subId !== undefined) {
         const sub = this.getKeywordSubById(filters.subId);
         if (sub) {
-          // 关键词匹配：每个非空关键词必须在标题或内容中出现（AND 关系）
-          const keywords = [sub.keyword1, sub.keyword2, sub.keyword3, sub.keyword4, sub.keyword5]
-            .filter(k => k && k.trim().length > 0) as string[];
-          
-          for (const keyword of keywords) {
-            conditions.push('(p.title LIKE ? OR p.memo LIKE ?)');
-            params.push(`%${keyword}%`, `%${keyword}%`);
+          // Each group is OR internally, AND between groups.
+          // As before, the historical list filter searches title/body; alternatives are literal.
+          for (const { keyword, aliases } of getKeywordGroups(sub)) {
+            const alternatives = [keyword, ...aliases];
+            conditions.push('(' + alternatives.map(() => '(instr(lower(p.title), lower(?)) > 0 OR instr(lower(p.memo), lower(?)) > 0)').join(' OR ') + ')');
+            for (const word of alternatives) params.push(word, word);
           }
           
           // 屏蔽词优先：标题和正文任一包含即排除，按字面量匹配。
@@ -440,6 +439,11 @@ export class DatabaseService {
              ks.keyword3 AS sub_keyword3,
              ks.keyword4 AS sub_keyword4,
              ks.keyword5 AS sub_keyword5,
+             ks.keyword1_aliases AS sub_keyword1_aliases,
+             ks.keyword2_aliases AS sub_keyword2_aliases,
+             ks.keyword3_aliases AS sub_keyword3_aliases,
+             ks.keyword4_aliases AS sub_keyword4_aliases,
+             ks.keyword5_aliases AS sub_keyword5_aliases,
              ks.creator  AS sub_creator,
              ks.category AS sub_category
       FROM posts p
@@ -509,8 +513,8 @@ export class DatabaseService {
   // 关键词订阅相关操作
   createKeywordSub(sub: Omit<KeywordSub, 'id' | 'created_at' | 'updated_at'>): KeywordSub {
     const stmt = this.db.query(`
-      INSERT INTO keywords_sub (keyword1, keyword2, keyword3, keyword4, keyword5, exclude_keywords, creator, category)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO keywords_sub (keyword1, keyword2, keyword3, keyword4, keyword5, keyword1_aliases, keyword2_aliases, keyword3_aliases, keyword4_aliases, keyword5_aliases, exclude_keywords, creator, category)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       RETURNING *
     `);
 
@@ -520,6 +524,11 @@ export class DatabaseService {
       sub.keyword3 || null,
       sub.keyword4 || null,
       sub.keyword5 || null,
+      sub.keyword1_aliases?.trim() || null,
+      sub.keyword2_aliases?.trim() || null,
+      sub.keyword3_aliases?.trim() || null,
+      sub.keyword4_aliases?.trim() || null,
+      sub.keyword5_aliases?.trim() || null,
       sub.exclude_keywords || null,
       sub.creator || null,
       sub.category || null
@@ -570,6 +579,26 @@ export class DatabaseService {
     if (sub.keyword5 !== undefined) {
       updates.push('keyword5 = ?');
       values.push(sub.keyword5 || null);
+    }
+    if (sub.keyword1_aliases !== undefined) {
+      updates.push('keyword1_aliases = ?');
+      values.push(sub.keyword1_aliases?.trim() || null);
+    }
+    if (sub.keyword2_aliases !== undefined) {
+      updates.push('keyword2_aliases = ?');
+      values.push(sub.keyword2_aliases?.trim() || null);
+    }
+    if (sub.keyword3_aliases !== undefined) {
+      updates.push('keyword3_aliases = ?');
+      values.push(sub.keyword3_aliases?.trim() || null);
+    }
+    if (sub.keyword4_aliases !== undefined) {
+      updates.push('keyword4_aliases = ?');
+      values.push(sub.keyword4_aliases?.trim() || null);
+    }
+    if (sub.keyword5_aliases !== undefined) {
+      updates.push('keyword5_aliases = ?');
+      values.push(sub.keyword5_aliases?.trim() || null);
     }
     if (sub.exclude_keywords !== undefined) {
       updates.push('exclude_keywords = ?');

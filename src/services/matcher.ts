@@ -1,7 +1,7 @@
 import { DatabaseService } from './database';
 import { TelegramPushService } from './telegram/push';
 import { logger } from '../utils/logger';
-import { hasExcludedKeyword } from '../utils/subscription';
+import { getKeywordGroups, hasExcludedKeyword } from '../utils/subscription';
 import type { Post, KeywordSub, BaseConfig, PushResult } from '../types';
 
 export interface MatchResult {
@@ -119,12 +119,11 @@ export class MatcherService {
     creatorLower?: string;
     categoryLower?: string;
   }, subscription: KeywordSub, config: BaseConfig): MatchResult {
-    const keywords = [subscription.keyword1, subscription.keyword2, subscription.keyword3, subscription.keyword4, subscription.keyword5]
-      .filter(k => k && k.trim().length > 0);
+    const groups = getKeywordGroups(subscription);
 
     // 屏蔽词始终检查标题和 RSS 正文，不受仅标题模式影响。
     if (hasExcludedKeyword(post, subscription.exclude_keywords) ||
-        (keywords.length === 0 && !subscription.creator && !subscription.category)) {
+        (groups.length === 0 && !subscription.creator && !subscription.category)) {
       return {
         matched: false,
         matchedKeywords: [],
@@ -191,43 +190,32 @@ export class MatcherService {
     const matchedKeywords: string[] = [];
     let totalMatchedKeywords = 0;
 
-    for (const keyword of keywords) {
-      if (!keyword) continue;
-      
-      let keywordMatched = false;
-      
-      // 检查标题匹配
-      if (this.performMatch(titleText, keyword)) {
-        matchDetails.titleMatches.push(keyword);
-        keywordMatched = true;
+    // A group succeeds once if its primary keyword OR any literal alias matches.
+    // Preserve existing field priority and regex support for primary keywords.
+    for (const { keyword, aliases } of groups) {
+      const findMatch = (text: string): string | undefined => {
+        if (this.performMatch(text, keyword)) return keyword;
+        const lower = text.toLowerCase();
+        return aliases.find(alias => lower.includes(alias.toLowerCase()));
+      };
+      let hit = findMatch(titleText);
+      if (hit !== undefined) {
+        matchDetails.titleMatches.push(hit);
+      } else if (!config.only_title && (hit = findMatch(contentText)) !== undefined) {
+        matchDetails.contentMatches.push(hit);
+      } else if (!subscription.creator && (hit = findMatch(creatorText)) !== undefined) {
+        matchDetails.authorMatches.push(hit);
+      } else if (!subscription.category && (hit = findMatch(categoryText)) !== undefined) {
+        matchDetails.categoryMatches.push(hit);
       }
-      
-      // 检查内容匹配（如果不是仅标题模式）
-      if (!keywordMatched && !config.only_title && this.performMatch(contentText, keyword)) {
-        matchDetails.contentMatches.push(keyword);
-        keywordMatched = true;
-      }
-      
-      // 检查作者匹配（如果没有指定具体的creator过滤条件）
-      if (!keywordMatched && !subscription.creator && this.performMatch(creatorText, keyword)) {
-        matchDetails.authorMatches.push(keyword);
-        keywordMatched = true;
-      }
-      
-      // 检查分类匹配（如果没有指定具体的category过滤条件）
-      if (!keywordMatched && !subscription.category && this.performMatch(categoryText, keyword)) {
-        matchDetails.categoryMatches.push(keyword);
-        keywordMatched = true;
-      }
-
-      if (keywordMatched) {
-        matchedKeywords.push(keyword);
+      if (hit !== undefined) {
+        matchedKeywords.push(hit);
         totalMatchedKeywords++;
       }
     }
 
     // 判断是否匹配（所有关键词都必须匹配）
-    const matched = totalMatchedKeywords === keywords.length;
+    const matched = totalMatchedKeywords === groups.length;
 
     if (!matched) {
       return {
@@ -240,13 +228,13 @@ export class MatcherService {
 
     // 确定匹配类型
     let matchType: 'title' | 'content' | 'author' | 'category' | 'mixed';
-    if (matchDetails.titleMatches.length === keywords.length) {
+    if (matchDetails.titleMatches.length === groups.length) {
       matchType = 'title';
-    } else if (matchDetails.contentMatches.length === keywords.length) {
+    } else if (matchDetails.contentMatches.length === groups.length) {
       matchType = 'content';
-    } else if (matchDetails.authorMatches.length === keywords.length) {
+    } else if (matchDetails.authorMatches.length === groups.length) {
       matchType = 'author';
-    } else if (matchDetails.categoryMatches.length === keywords.length) {
+    } else if (matchDetails.categoryMatches.length === groups.length) {
       matchType = 'category';
     } else {
       matchType = 'mixed';
