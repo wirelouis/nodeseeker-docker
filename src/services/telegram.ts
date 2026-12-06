@@ -1,4 +1,5 @@
-import { formatKeywordGroups, parseSubscriptionCommand } from '../utils/subscription';
+import { formatKeywordGroups, parseSubscriptionCommand, hasExcludedKeyword } from '../utils/subscription';
+import { formatPostNotification } from '../utils/post-notification';
 import { Bot, Context, webhookCallback } from 'grammy';
 import { DatabaseService } from './database';
 import type { Post, KeywordSub, TelegramUser } from '../types';
@@ -676,33 +677,14 @@ ${userBindingStatus}
         return false;
       }
 
-      // 构建关键词字符串，用markdown格式的标签包裹
-      const keywords = formatKeywordGroups(matchedSub).join(' AND ');
+      if (hasExcludedKeyword(post, matchedSub.exclude_keywords)) return false;
+      const text = formatPostNotification(post, matchedSub, config, matchedSub.category ? this.getCategoryName(matchedSub.category) : '');
+      await this.bot.api.sendMessage(config.chat_id, text, {
+        parse_mode: 'HTML',
+        link_preview_options: { is_disabled: true },
+      });
 
-      const keywordsStr = keywords ? `🎯 ${keywords}` : '';
-
-      const creator = matchedSub.creator ? `👤 ${matchedSub.creator}` : '';
-      const category = matchedSub.category ? `🗂️ ${this.getCategoryName(matchedSub.category)}` : '';
-
-      // 构建帖子链接
-      const postUrl = `https://www.nodeseek.com/post-${post.post_id}-1`;
-
-      // 去除 post.title 会影响markdown链接的符号
-      const title = post.title
-        .replace(/\[/g, "「")
-        .replace(/\]/g, "」")
-        .replace(/\(/g, "（")
-        .replace(/\)/g, "）");
-
-      const text = `
-**${keywordsStr} ${creator} ${category}**
-
-**[${title}](${postUrl})**
-      `;
-
-      const success = await this.sendMessage(config.chat_id, text);
-
-      if (success) {
+      {
         // 更新推送状态
         this.dbService.updatePostPushStatus(
           post.post_id,
@@ -712,8 +694,6 @@ ${userBindingStatus}
         );
         return true;
       }
-
-      return false;
     } catch (error) {
       logger.error('推送文章失败:', error);
       return false;

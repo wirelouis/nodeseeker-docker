@@ -2,6 +2,7 @@ import { DatabaseService } from './database';
 import { TelegramPushService } from './telegram/push';
 import { logger } from '../utils/logger';
 import { getKeywordGroups, hasExcludedKeyword } from '../utils/subscription';
+import { matchPrimaryKeyword } from '../utils/keyword-match';
 import type { Post, KeywordSub, BaseConfig, PushResult } from '../types';
 
 export interface MatchResult {
@@ -60,54 +61,6 @@ export class MatcherService {
     }
 
     return results;
-  }
-
-  /**
-   * 检测关键字是否为正则表达式格式
-   */
-  private isRegexKeyword(keyword: string): { isRegex: boolean; pattern?: string; flags?: string } {
-    if (!keyword || keyword.trim().length === 0) {
-      return { isRegex: false };
-    }
-
-    // 检测 /pattern/flags 格式（如 /pattern/i, /pattern/gi 等）
-    if (keyword.startsWith('/')) {
-      const lastSlashIndex = keyword.lastIndexOf('/');
-      if (lastSlashIndex > 0) {
-        const pattern = keyword.slice(1, lastSlashIndex);
-        const flags = keyword.slice(lastSlashIndex + 1);
-        return { isRegex: true, pattern, flags };
-      }
-    }
-
-    // 检测 regex: 前缀格式
-    if (keyword.toLowerCase().startsWith('regex:')) {
-      return { isRegex: true, pattern: keyword.slice(6), flags: 'i' };
-    }
-
-    return { isRegex: false };
-  }
-
-  /**
-   * 执行匹配检查（字符串或正则）
-   */
-  private performMatch(text: string, keyword: string): boolean {
-    const regexInfo = this.isRegexKeyword(keyword);
-    
-    if (regexInfo.isRegex && regexInfo.pattern) {
-      try {
-        const flags = regexInfo.flags || 'i'; // 默认不区分大小写
-        const regex = new RegExp(regexInfo.pattern, flags);
-        return regex.test(text);
-      } catch (error) {
-        logger.warn(`正则表达式语法错误，回退到字符串匹配: ${keyword}`, error);
-        // 回退到字符串匹配
-        return text.toLowerCase().includes(keyword.toLowerCase());
-      }
-    } else {
-      // 标准字符串匹配
-      return text.toLowerCase().includes(keyword.toLowerCase());
-    }
   }
 
   /**
@@ -194,7 +147,7 @@ export class MatcherService {
     // Preserve existing field priority and regex support for primary keywords.
     for (const { keyword, aliases } of groups) {
       const findMatch = (text: string): string | undefined => {
-        if (this.performMatch(text, keyword)) return keyword;
+        if (matchPrimaryKeyword(text, keyword) !== undefined) return keyword;
         const lower = text.toLowerCase();
         return aliases.find(alias => lower.includes(alias.toLowerCase()));
       };

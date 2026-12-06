@@ -3,8 +3,8 @@ import { TelegramBaseService } from './base';
 import { DatabaseService } from '../database';
 import type { Post, KeywordSub } from '../../types';
 import { logger } from '../../utils/logger';
-import { escapeHtml } from '../../utils/helpers';
-import { formatKeywordGroups, hasExcludedKeyword } from '../../utils/subscription';
+import { hasExcludedKeyword } from '../../utils/subscription';
+import { formatPostNotification } from '../../utils/post-notification';
 
 export type DeliveryResult =
   | { kind: 'sent' }
@@ -56,11 +56,7 @@ export class TelegramPushService extends TelegramBaseService {
       }
       if (hasExcludedKeyword(post, matchedSub.exclude_keywords)) return { kind: 'permanent' };
 
-      const keywords = formatKeywordGroups(matchedSub).join(' AND ');
-      const labels = [keywords ? `🎯 ${keywords}` : '', matchedSub.creator ? `👤 ${matchedSub.creator}` : '', matchedSub.category ? `🗂️ ${this.getCategoryName(matchedSub.category)}` : ''].filter(Boolean).join(' ');
-      const postUrl = `https://www.nodeseek.com/post-${post.post_id}-1`;
-      // HTML escaping avoids Telegram formatting errors for regex/special characters.
-      const text = `${labels ? '<b>' + escapeHtml(labels.slice(0, 700)) + '</b>\n\n' : ''}<b><a href="${postUrl}">${escapeHtml(post.title.slice(0, 1000))}</a></b>`;
+      const text = formatPostNotification(post, matchedSub, config, matchedSub.category ? this.getCategoryName(matchedSub.category) : '');
       const started = Date.now();
       // Telegram advises 1 message/s per private chat and 20/min per group.
       TelegramPushService.nextSendAt = started + (String(config.chat_id).startsWith('-') ? 3100 : 1100);
