@@ -1115,13 +1115,13 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   }
 
-  function keywordGroups(sub, prefix = "") {
+  function keywordGroups(sub, prefix = "", localized = false) {
     return [1, 2, 3, 4, 5].flatMap(i => {
       const keyword = String(sub[prefix + "keyword" + i] || "").trim();
       if (!keyword) return [];
       const aliases = parseAliases(sub[prefix + "keyword" + i + "_aliases"])
         .filter(word => word.toLowerCase() !== keyword.toLowerCase());
-      return [aliases.length ? "(" + [keyword, ...aliases].join(" OR ") + ")" : keyword];
+      return [aliases.length ? (localized ? "（" + [keyword, ...aliases].join(" 或 ") + "）" : "(" + [keyword, ...aliases].join(" OR ") + ")") : keyword];
     });
   }
 
@@ -1146,12 +1146,12 @@ document.addEventListener("DOMContentLoaded", function () {
       if (keyword) {
         active++;
         count += parseAliases(data["keyword" + i + "_aliases"]).filter(word => word.toLowerCase() !== keyword.toLowerCase()).length;
-        document.getElementById("keywordAliasLabel" + i).textContent = keyword + " 的同义词";
+        document.getElementById("keywordAliasLabel" + i).textContent = "「" + keyword + "」";
       }
     }
     document.getElementById("keywordAliasEmpty").hidden = active > 0;
-    document.getElementById("keywordAliasCount").textContent = count ? count + " 个同义词" : "可选";
-    document.getElementById("keywordAliasPreview").textContent = keywordGroups(data).join(" AND ") || "尚未填写关键词";
+    document.getElementById("keywordAliasCount").textContent = count ? "已添加 " + count + " 个别名" : "可选";
+    document.getElementById("keywordAliasPreview").textContent = keywordGroups(data, "", true).join(" 且 ") || "尚未填写关键词";
   }
 
   function resetSubscriptionForm() {
@@ -1271,7 +1271,7 @@ document.addEventListener("DOMContentLoaded", function () {
         if (aliases.length > 5 || aliases.some(word => word.length > 100)) {
           document.getElementById("keywordAliasSettings").open = true;
           document.getElementById("keywordAlias" + i).focus();
-          Toast.warning("每个关键词最多添加5个同义词，每个不超过100字符");
+          Toast.warning("每个关键词最多添加 5 个别名，每个别名不超过 100 字符");
           return;
         }
       }
