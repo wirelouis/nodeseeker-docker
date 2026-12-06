@@ -13,6 +13,7 @@ export class SchedulerService {
     private pushFlight?: Promise<void>;
     private isRunning = false;
     private rssFailures = 0;
+    private activeIntervalSeconds = 60;
     private rssBackoffUntil = 0;
     private telegramService: TelegramPushService | null = null;
     private telegramToken?: string;
@@ -44,10 +45,11 @@ export class SchedulerService {
 
     private startRSSTask(): void {
         const seconds = this.getRSSIntervalSeconds();
+        this.activeIntervalSeconds = seconds;
         this.isRunning = true;
         logger.rss(`启动 RSS 任务，间隔: ${seconds} 秒`);
         const tick = () => {
-            if (!this.isRunning || this.rssFlight || Date.now() < this.rssBackoffUntil) return;
+            if (!this.isRunning || this.rssFlight || Date.now() < this.rssBackoffUntil || !this.dbService.getBaseConfig()) return;
             void this.fetchNow().catch(() => {});
         };
         this.rssIntervalId = setInterval(tick, seconds * 1000);
@@ -134,7 +136,7 @@ export class SchedulerService {
         return {
             rssTask: {
                 running: this.isRunning,
-                intervalSeconds: this.getRSSIntervalSeconds(),
+                intervalSeconds: this.isRunning ? this.activeIntervalSeconds : this.getRSSIntervalSeconds(),
                 fetching: !!this.rssFlight,
                 pushing: !!this.pushFlight,
                 backoffUntil: this.rssBackoffUntil || null
@@ -158,3 +160,8 @@ export class SchedulerService {
         }
     }
 }
+
+// Shared instance avoids importing the executable server entrypoint from API handlers.
+let activeScheduler: SchedulerService | null = null;
+export function setActiveScheduler(service: SchedulerService): void { activeScheduler = service; }
+export function getActiveScheduler(): SchedulerService | null { return activeScheduler; }

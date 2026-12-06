@@ -820,10 +820,14 @@ document.addEventListener("DOMContentLoaded", function () {
       });
 
       if (result?.success) {
-        Toast.success("RSS 配置已保存");
         if (data.rss_interval_seconds) {
-          await apiRequest("/api/rss/restart", { method: "POST" });
+          const restarted = await apiRequest("/api/rss/restart", { method: "POST" });
+          if (!restarted?.success) {
+            Toast.warning("配置已保存，但任务重启失败：" + (restarted?.message || "未知错误"));
+            return;
+          }
         }
+        Toast.success("RSS 配置已保存并生效");
       } else {
         Toast.error(result?.message || "保存失败");
       }

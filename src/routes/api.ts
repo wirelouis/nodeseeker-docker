@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { DatabaseService } from '../services/database';
 import { AuthService } from '../services/auth';
 import { RSSService } from '../services/rss';
+import { getActiveScheduler } from '../services/scheduler';
 import { TelegramWebhookService } from '../services/telegram/webhook';
 import { TelegramPushService } from '../services/telegram/push';
 import { MatcherService } from '../services/matcher';
@@ -359,10 +360,24 @@ apiRoutes.delete('/subscriptions/:id', createParamValidationMiddleware(idParamSc
     }
 });
 
+// 调度状态与手动抓取均受 sessionMiddleware 保护。
+apiRoutes.get('/scheduler/status', (c) => {
+    const scheduler = getActiveScheduler();
+    if (!scheduler) return c.json(createErrorResponse('调度服务未启动'), 503);
+    return c.json(createSuccessResponse(scheduler.getStatus()));
+});
+
+apiRoutes.post('/scheduler/rss/run', async (c) => {
+    const scheduler = getActiveScheduler();
+    if (!scheduler) return c.json(createErrorResponse('调度服务未启动'), 503);
+    const result = await scheduler.manualRSSTask();
+    return c.json(result, result.success ? 200 : 500);
+});
+
 // 手动抓取 RSS
 apiRoutes.post('/rss/fetch', async (c) => {
     try {
-        const { schedulerService } = await import('../server');
+        const schedulerService = getActiveScheduler();
         if (!schedulerService) return c.json(createErrorResponse('调度服务未启动'), 503);
         const result = await schedulerService.manualRSSTask();
 
@@ -644,7 +659,7 @@ apiRoutes.put('/rss/config', createValidationMiddleware(z.object({
 // 重启 RSS 任务（在配置更新后调用）
 apiRoutes.post('/rss/restart', async (c) => {
     try {
-        const { schedulerService } = await import('../server');
+        const schedulerService = getActiveScheduler();
         if (schedulerService) {
             schedulerService.restartRSSTask();
             return c.json(createSuccessResponse(null, 'RSS 任务已重启'));

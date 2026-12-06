@@ -47,7 +47,13 @@ export class TelegramPushService extends TelegramBaseService {
       if (!config?.bot_token || !config.chat_id || config.stop_push === 1 || config.bot_token !== this.botToken) {
         return { kind: 'deferred', retryAfterMs: 2000 };
       }
-      if (automatic && this.dbService.getPostByPostId(post.post_id)?.push_status === 3) return { kind: 'sent' };
+      if (automatic) {
+        const latest = this.dbService.getPostByPostId(post.post_id);
+        if (latest?.push_status === 3) return { kind: 'sent' };
+        if (!latest || latest.push_status !== 1 || (latest.push_retry_until || 0) < Date.now()) return { kind: 'permanent' };
+        const currentSub = matchedSub.id ? this.dbService.getKeywordSubById(matchedSub.id) : null;
+        if (!currentSub || JSON.stringify(currentSub) !== JSON.stringify(matchedSub)) return { kind: 'deferred', retryAfterMs: 1000 };
+      }
       if (hasExcludedKeyword(post, matchedSub.exclude_keywords)) return { kind: 'permanent' };
 
       const keywords = [matchedSub.keyword1, matchedSub.keyword2, matchedSub.keyword3, matchedSub.keyword4, matchedSub.keyword5].filter(Boolean).join(' ');

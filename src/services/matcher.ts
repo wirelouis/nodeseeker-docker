@@ -311,7 +311,7 @@ export class MatcherService {
       const currentConfig = this.dbService.getBaseConfig();
       if (!currentConfig || currentConfig.stop_push === 1 || !currentConfig.bot_token || !currentConfig.chat_id) break;
       const latest = this.dbService.getPostByPostId(post.post_id);
-      if (!latest || latest.push_status !== 1) continue;
+      if (!latest || latest.push_status !== 1 || (latest.push_retry_until || 0) < Date.now()) continue;
       const match = this.checkPostMatchesWithData(latest, this.dbService.getAllKeywordSubs(), currentConfig)[0];
       if (!match?.subscription) {
         this.dbService.updatePostPushStatus(post.post_id, 2);

@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 import { app, initializeApp, startServer } from './index';
 import { DatabaseService } from './services/database';
-import { SchedulerService } from './services/scheduler';
+import { SchedulerService, setActiveScheduler } from './services/scheduler';
 import { logger } from './utils/logger';
 
 export let schedulerService: SchedulerService | null = null;
@@ -15,6 +15,7 @@ async function main() {
         // 创建定时任务服务
         const dbService = DatabaseService.create();
         schedulerService = new SchedulerService(dbService);
+        setActiveScheduler(schedulerService);
 
         // 启动定时任务
         schedulerService.start();

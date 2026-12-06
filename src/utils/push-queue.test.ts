@@ -56,6 +56,28 @@ describe('low latency push queue', () => {
       expect(calls).toBe(2);
     } finally { db.close(); }
   });
+  it('does not deliver expired, permanently failed, or paused posts', async () => {
+    const { db, service } = setup();
+    let calls = 0;
+    const telegram = { deliverPost: async () => { calls++; return { kind: 'permanent' }; }} as unknown as TelegramPushService;
+    try {
+      service.batchCreatePosts([post]);
+      const matcher = new MatcherService(service,telegram);
+      await matcher.processUnpushedPosts();
+      expect(calls).toBe(1);
+      expect(service.getDuePushPosts()).toHaveLength(0);
+      service.batchCreatePosts([{...post,post_id:2}]);
+      db.exec('UPDATE base_config SET stop_push=1');
+      await matcher.processUnpushedPosts();
+      db.exec('UPDATE base_config SET stop_push=0');
+      await matcher.processUnpushedPosts();
+      expect(calls).toBe(1);
+      service.batchCreatePosts([{...post,post_id:3}]);
+      service.batchUpdatePostPushStatus([{postId:3,pushStatus:1,subId:1,retryAt:Date.now()-2000,retryUntil:Date.now()-1000}]);
+      await matcher.processUnpushedPosts();
+      expect(calls).toBe(1);
+    } finally { db.close(); }
+  });
   it('honors newly edited exclusions before a retry', async () => {
     const { db, service } = setup();
     let calls = 0;
