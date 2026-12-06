@@ -320,6 +320,14 @@ apiRoutes.put('/subscriptions/:id',
             const validatedData = c.get('validatedData');
             const dbService = c.get('dbService');
 
+            const existing = dbService.getKeywordSubById(id);
+            if (!existing) {
+                return c.json(createErrorResponse('订阅不存在'), 404);
+            }
+            const merged = { ...existing, ...validatedData };
+            if (![merged.keyword1, merged.keyword2, merged.keyword3, merged.keyword4, merged.keyword5, merged.creator, merged.category].some(value => value?.trim())) {
+                return c.json(createErrorResponse('至少需要提供一个关键词或过滤条件'), 400);
+            }
             const subscription = dbService.updateKeywordSub(id, validatedData);
 
             if (!subscription) {

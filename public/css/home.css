@@ -1059,9 +1059,25 @@
 }
 
 .sub-keywords-inputs {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
   width: 100%;
+}
+.sub-exclude-hint {
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.tag-exclude {
+  color: var(--text-muted);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.subscription-actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
 }
 
 .sub-keywords-inputs .input-field {
@@ -1106,6 +1122,8 @@
 
 .subscription-filters {
   display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
   gap: 6px;
   font-size: 12px;
   color: var(--text-muted);
@@ -1165,7 +1183,7 @@
   }
 
   .sub-keywords-inputs {
-    flex-direction: column;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .sub-form-row-action .btn {

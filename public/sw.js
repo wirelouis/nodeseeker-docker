@@ -3,9 +3,9 @@
  * 提供离线缓存和后台同步功能
  */
 
-const CACHE_NAME = 'nodeseeker-v1';
-const STATIC_CACHE = 'nodeseeker-static-v1';
-const DYNAMIC_CACHE = 'nodeseeker-dynamic-v1';
+const CACHE_NAME = 'nodeseeker-v2';
+const STATIC_CACHE = 'nodeseeker-static-v2';
+const DYNAMIC_CACHE = 'nodeseeker-dynamic-v2';
 
 // 预缓存的核心静态资源
 const STATIC_ASSETS = [
@@ -21,8 +21,8 @@ const STATIC_ASSETS = [
     '/css/toast.css',
     '/js/init.js',
     '/js/home.js',
-    '/icons/icon-192x192.png',
-    '/icons/icon-512x512.png',
+    '/icons/apple-touch-icon/apple-touch-icon-192x192.png',
+    '/icons/pwa-icon-512x512.png',
     '/favicon.svg'
 ];
 

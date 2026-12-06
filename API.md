@@ -143,6 +143,9 @@ Authorization: Bearer <token>
       "keyword1": "Docker",
       "keyword2": "容器",
       "keyword3": null,
+      "keyword4": null,
+      "keyword5": null,
+      "exclude_keywords": "收,求购",
       "creator": null,
       "category": "tech",
       "created_at": "2024-01-01T00:00:00.000Z",
@@ -162,6 +165,9 @@ Content-Type: application/json
   "keyword1": "Docker",
   "keyword2": "容器",
   "keyword3": "部署",
+  "keyword4": "",
+  "keyword5": "",
+  "exclude_keywords": "收,求购",
   "creator": "admin",
   "category": "tech"
 }
@@ -538,6 +544,9 @@ interface KeywordSub {
   keyword1?: string;
   keyword2?: string;
   keyword3?: string;
+  keyword4?: string;
+  keyword5?: string;
+  exclude_keywords?: string;
   creator?: string;
   category?: string;
   created_at?: string;
@@ -592,6 +601,8 @@ async function addSubscription(keywords) {
       keyword1: keywords[0],
       keyword2: keywords[1],
       keyword3: keywords[2],
+      keyword4: keywords[3],
+      keyword5: keywords[4],
     }),
   });
   
@@ -636,7 +647,9 @@ class NodeSeekerAPI:
         data = {
             'keyword1': keywords[0] if len(keywords) > 0 else None,
             'keyword2': keywords[1] if len(keywords) > 1 else None,
-            'keyword3': keywords[2] if len(keywords) > 2 else None,
+            'keyword3': keywords[2] if len(keywords) > 2 else '',
+            'keyword4': keywords[3] if len(keywords) > 3 else '',
+            'keyword5': keywords[4] if len(keywords) > 4 else '',
         }
         response = requests.post(
             f'{self.base_url}/api/subscriptions',

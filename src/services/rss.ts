@@ -243,10 +243,10 @@ export class RSSService {
     const title = item.title.trim().replace(/\s+/g, " ");
 
     // 清洗内容摘要
-    let memo = item.contentSnippet || item.content || "";
+    let memo = item.content || item.contentSnippet || "";
     memo = memo.replace(/<[^>]*>/g, ""); // 移除 HTML 标签
     memo = memo.trim().replace(/\s+/g, " ");
-    memo = memo.substring(0, 500); // 限制长度
+    // 保留 RSS 提供的完整文本，避免正文后部的屏蔽词被截断。
 
     // 清洗分类
     const category = item.category ? item.category.trim() : "";

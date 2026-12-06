@@ -315,7 +315,7 @@ document.addEventListener("DOMContentLoaded", function () {
     let keywordTagsHtml = "";
     if (showStatus && post.sub_id) {
       const parts = [];
-      [post.sub_keyword1, post.sub_keyword2, post.sub_keyword3]
+      [post.sub_keyword1, post.sub_keyword2, post.sub_keyword3, post.sub_keyword4, post.sub_keyword5]
         .filter((k) => k)
         .forEach((k) => parts.push(`<span class="tag tag-blue">${escapeHtml(k)}</span>`));
       if (parts.length > 0) {
@@ -1081,7 +1081,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
     filterSubscription.innerHTML = '<option value="">全部订阅</option>';
     subs.forEach((sub) => {
-      const keywords = [sub.keyword1, sub.keyword2, sub.keyword3].filter(Boolean).join(", ");
+      const keywords = [sub.keyword1, sub.keyword2, sub.keyword3, sub.keyword4, sub.keyword5].filter(Boolean).join(", ");
       const extra = [
         sub.creator ? `👤${sub.creator}` : "",
         sub.category ? `📂${getCategoryName(sub.category)}` : "",
@@ -1100,6 +1100,15 @@ document.addEventListener("DOMContentLoaded", function () {
   // ============================================
   // 订阅管理
   // ============================================
+  let editingSubscriptionId = null;
+
+  function resetSubscriptionForm() {
+    editingSubscriptionId = null;
+    document.getElementById('addSubForm').reset();
+    document.getElementById('saveSubBtn').textContent = '添加订阅';
+    document.getElementById('cancelSubEditBtn').style.display = 'none';
+  }
+
   async function loadSubscriptions() {
     const result = await apiRequest("/api/subscriptions");
     const container = document.getElementById("subscriptionsList");
@@ -1123,20 +1132,40 @@ document.addEventListener("DOMContentLoaded", function () {
     container.innerHTML = subs.map((sub) => `
       <div class="subscription-item" data-id="${sub.id}">
         <div class="subscription-keywords">
-          ${[sub.keyword1, sub.keyword2, sub.keyword3]
+          ${[sub.keyword1, sub.keyword2, sub.keyword3, sub.keyword4, sub.keyword5]
             .filter((k) => k)
             .map((k) => `<span class="tag tag-blue">${escapeHtml(k)}</span>`)
             .join("")}
         </div>
         <div class="subscription-filters">
+          ${sub.exclude_keywords ? `<span class="tag tag-exclude">屏蔽：${escapeHtml(sub.exclude_keywords)}</span>` : ""}
           ${sub.creator ? `<span class="tag">👤 ${escapeHtml(sub.creator)}</span>` : ""}
           ${sub.category ? `<span class="tag">📂 ${getCategoryName(sub.category)}</span>` : ""}
         </div>
-        <button class="btn btn-danger btn-xs delete-sub-btn" data-id="${sub.id}">
-          删除
-        </button>
+        <div class="subscription-actions">
+          <button class="btn btn-xs edit-sub-btn" data-id="${sub.id}">编辑</button>
+          <button class="btn btn-danger btn-xs delete-sub-btn" data-id="${sub.id}">删除</button>
+        </div>
       </div>
     `).join("");
+
+    container.querySelectorAll(".edit-sub-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const sub = subs.find(item => String(item.id) === btn.dataset.id);
+        if (!sub) return;
+        editingSubscriptionId = sub.id;
+        for (let i = 1; i <= 5; i++) {
+          document.getElementById("keyword" + i).value = sub["keyword" + i] || "";
+        }
+        document.getElementById("excludeKeywords").value = sub.exclude_keywords || "";
+        document.getElementById("subCreator").value = sub.creator || "";
+        document.getElementById("subCategory").value = sub.category || "";
+        document.getElementById("saveSubBtn").textContent = "保存修改";
+        document.getElementById("cancelSubEditBtn").style.display = "";
+        document.getElementById("addSubForm").scrollIntoView({ block: "nearest", behavior: "smooth" });
+        document.getElementById("keyword1").focus();
+      });
+    });
 
     // 绑定删除事件
     container.querySelectorAll(".delete-sub-btn").forEach((btn) => {
@@ -1149,6 +1178,7 @@ document.addEventListener("DOMContentLoaded", function () {
         });
 
         if (result?.success) {
+          if (String(editingSubscriptionId) === id) resetSubscriptionForm();
           Toast.success("订阅已删除");
           loadSubscriptions();
           loadFilterSubscriptions();
@@ -1158,36 +1188,49 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   function initSubscriptions() {
-    // 添加订阅
+    document.getElementById("cancelSubEditBtn")?.addEventListener("click", resetSubscriptionForm);
+    // 添加或编辑订阅
     document.getElementById("addSubForm")?.addEventListener("submit", async (e) => {
       e.preventDefault();
 
       const data = {
-        keyword1: document.getElementById("keyword1").value.trim() || undefined,
-        keyword2: document.getElementById("keyword2").value.trim() || undefined,
-        keyword3: document.getElementById("keyword3").value.trim() || undefined,
-        creator: document.getElementById("subCreator").value.trim() || undefined,
-        category: document.getElementById("subCategory").value || undefined,
+        keyword1: document.getElementById("keyword1").value.trim(),
+        keyword2: document.getElementById("keyword2").value.trim(),
+        keyword3: document.getElementById("keyword3").value.trim(),
+        keyword4: document.getElementById("keyword4").value.trim(),
+        keyword5: document.getElementById("keyword5").value.trim(),
+        exclude_keywords: document.getElementById("excludeKeywords").value.trim(),
+        creator: document.getElementById("subCreator").value.trim(),
+        category: document.getElementById("subCategory").value,
       };
 
-      if (!data.keyword1 && !data.keyword2 && !data.keyword3 && !data.creator && !data.category) {
+      if (!data.keyword1 && !data.keyword2 && !data.keyword3 && !data.keyword4 && !data.keyword5 && !data.creator && !data.category) {
         Toast.warning("请至少填写一个条件");
         return;
       }
 
-      const result = await apiRequest("/api/subscriptions", {
-        method: "POST",
-        body: JSON.stringify(data),
-      });
+      const isEditing = editingSubscriptionId !== null;
+      const url = isEditing ? "/api/subscriptions/" + editingSubscriptionId : "/api/subscriptions";
+      const saveBtn = document.getElementById("saveSubBtn");
+      saveBtn.disabled = true;
+      let result;
+      try {
+        result = await apiRequest(url, {
+          method: isEditing ? "PUT" : "POST",
+          body: JSON.stringify(data),
+        });
+      } finally {
+        saveBtn.disabled = false;
+      }
 
       if (result?.success) {
-        Toast.success("订阅已添加");
-        document.getElementById("addSubForm").reset();
+        Toast.success(isEditing ? "订阅已更新" : "订阅已添加");
+        resetSubscriptionForm();
         loadSubscriptions();
         loadFilterSubscriptions();
         updateStats();
       } else {
-        Toast.error(result?.message || "添加失败");
+        Toast.error(result?.message || (isEditing ? "保存失败" : "添加失败"));
       }
     });
   }
