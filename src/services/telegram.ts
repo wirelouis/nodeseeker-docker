@@ -728,7 +728,7 @@ ${userBindingStatus}
         // 更新推送状态
         this.dbService.updatePostPushStatus(
           post.post_id,
-          1, // 已推送
+          3, // 已推送成功
           matchedSub.id,
           new Date().toISOString()
         );

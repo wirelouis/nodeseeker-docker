@@ -3,6 +3,20 @@ import { getEnvConfig } from "../config/env";
 import { logger } from "../utils/logger";
 import type { Post, RSSItem, ParsedPost, RSSProcessResult } from "../types";
 
+export class RSSHttpError extends Error {
+  constructor(public status: number, public retryAfterMs: number) {
+    super(`HTTP ${status}`);
+  }
+}
+
+export function parseRetryAfter(value: string | null, now = Date.now()): number {
+  if (!value) return 0;
+  const seconds = Number(value);
+  if (Number.isFinite(seconds) && seconds >= 0) return seconds * 1000;
+  const date = Date.parse(value);
+  return Number.isFinite(date) ? Math.max(0, date - now) : 0;
+}
+
 export class RSSService {
   private readonly TIMEOUT: number;
 
@@ -155,16 +169,18 @@ export class RSSService {
 
       const response = await fetch(rssConfig.url, fetchOptions);
 
+      if (!response.ok) {
+        const retryAfterMs = parseRetryAfter(response.headers.get("Retry-After"));
+        await response.body?.cancel().catch(() => {});
+        throw new RSSHttpError(response.status, retryAfterMs);
+      }
+
+      // Keep the timeout active until the entire body has arrived.
+      const xmlText = await response.text();
       if (timeoutId) {
         clearTimeout(timeoutId);
         timeoutId = undefined;
       }
-
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-      }
-
-      const xmlText = await response.text();
 
       const items = this.parseRSSXML(xmlText);
 
@@ -176,6 +192,8 @@ export class RSSService {
       if (timeoutId) {
         clearTimeout(timeoutId);
       }
+
+      if (error instanceof RSSHttpError) throw error;
 
       if (error instanceof Error && error.name === "AbortError") {
         throw new Error(`RSS 请求超时 (${this.TIMEOUT}ms)`);
@@ -280,8 +298,7 @@ export class RSSService {
   /**
    * 处理新的 RSS 数据 - 优化版本，批量查询减少数据库访问
    */
-  async processNewRSSData(): Promise<RSSProcessResult> {
-    const maxRetries = 3;
+  async processNewRSSData(maxRetries = 1): Promise<RSSProcessResult> {
     let lastError: Error | null = null;
 
     for (let attempt = 1; attempt <= maxRetries; attempt++) {
@@ -355,6 +372,9 @@ export class RSSService {
       } catch (error) {
         lastError = error as Error;
         logger.warn(`第 ${attempt} 次尝试失败`);
+
+        // Rate limiting is handled by the scheduler, not by immediate retries.
+        if (error instanceof RSSHttpError && (error.status === 429 || error.retryAfterMs > 0)) throw error;
 
         if (attempt < maxRetries) {
           const delayMs = attempt * 2000;

@@ -272,100 +272,64 @@ export class MatcherService {
    */
   async processUnpushedPosts(): Promise<PushResult> {
     const config = this.dbService.getBaseConfig();
-    const unpushedPosts = this.dbService.getUnpushedPosts();
-    const subscriptions = this.dbService.getAllKeywordSubs();
-    
-    if (!config) {
-      return { pushed: 0, failed: 0, skipped: 0 };
-    }
-
-
-
     const result: PushResult = { pushed: 0, failed: 0, skipped: 0 };
+    if (!config) return result;
 
-    if (subscriptions.length === 0) {
-      const batchUpdates = unpushedPosts.map(post => ({
-        postId: post.post_id,
-        pushStatus: 2
-      }));
-      
-      if (batchUpdates.length > 0) {
-        try {
-          this.dbService.batchUpdatePostPushStatus(batchUpdates);
-          result.skipped = batchUpdates.length;
-        } catch (error) {
-          logger.error('批量更新状态失败', error);
-          result.failed = batchUpdates.length;
-        }
-      }
-      return result;
-    }
-
-    const matchedUpdates: Array<{ postId: number; pushStatus: number; subId?: number }> = [];
-    const unmatchedUpdates: Array<{ postId: number; pushStatus: number }> = [];
-    const matchedPostsForPush: Array<{ post: Post; subscription: KeywordSub }> = [];
-
-    // 第一步：比对所有帖子和订阅，确定匹配状态
-    for (const post of unpushedPosts) {
+    const subscriptions = this.dbService.getAllKeywordSubs();
+    const now = Date.now();
+    const canQueue = !!(config.bot_token && config.chat_id && config.stop_push !== 1);
+    const pending = this.dbService.getUnpushedPosts();
+    const updates: Array<{ postId: number; pushStatus: number; subId?: number; retryAt?: number; retryUntil?: number }> = [];
+    for (const post of pending) {
       try {
-        const matches = this.checkPostMatchesWithData(post, subscriptions, config);
-        
-        if (matches.length === 0) {
-          unmatchedUpdates.push({ postId: post.post_id, pushStatus: 2 });
+        const match = this.checkPostMatchesWithData(post, subscriptions, config)[0];
+        if (!match?.subscription) {
+          updates.push({ postId: post.post_id, pushStatus: 2 });
           result.skipped++;
-        } else {
-          const firstMatch = matches[0];
-          matchedUpdates.push({
-            postId: post.post_id,
-            pushStatus: 1,
-            subId: firstMatch.subscription?.id
-          });
-          if (firstMatch.subscription) {
-            matchedPostsForPush.push({ post, subscription: firstMatch.subscription });
-          }
-          result.pushed++;
+          continue;
         }
+        updates.push({
+          postId: post.post_id,
+          pushStatus: 1,
+          subId: match.subscription.id,
+          // Do not replay historical matches or posts first matched while paused.
+          retryAt: canQueue ? now : undefined,
+          retryUntil: canQueue ? now + 10 * 60 * 1000 : undefined
+        });
       } catch (error) {
         result.failed++;
-        logger.error(`匹配失败: ${post.title}`, error);
+        logger.error(`匹配失败: ${post.post_id}`, error);
       }
     }
 
-    // 第二步：批量写入匹配状态
-    const allUpdates = [...matchedUpdates, ...unmatchedUpdates];
-    if (allUpdates.length > 0) {
-      try {
-        this.dbService.batchUpdatePostPushStatus(allUpdates);
-      } catch (error) {
-        logger.error('批量更新匹配状态失败', error);
-      }
-    }
+    // Persist the queue before sending; a failed database write must not send messages.
+    if (updates.length) this.dbService.batchUpdatePostPushStatus(updates);
+    if (!canQueue || !this.telegramService) return result;
 
-    // 第三步：尝试推送 Telegram
-    if (config.stop_push === 1) {
-      logger.match('推送已停止');
-    } else if (this.telegramService && config.bot_token && config.chat_id) {
-      let pushSuccess = 0;
-      let pushFail = 0;
-
-      for (const { post, subscription } of matchedPostsForPush) {
-        try {
-          const success = await this.telegramService.pushPost(post, subscription);
-          if (success) pushSuccess++;
-          else pushFail++;
-
-          if (pushSuccess > 0 && pushSuccess % 5 === 0) {
-            await new Promise(resolve => setTimeout(resolve, 1000));
-          }
-        } catch (error) {
-          pushFail++;
-          logger.error(`推送失败: ${post.title}`, error);
-        }
+    // A short, bounded batch keeps newly discovered trade posts responsive.
+    for (const post of this.dbService.getDuePushPosts(Date.now(), 5)) {
+      const currentConfig = this.dbService.getBaseConfig();
+      if (!currentConfig || currentConfig.stop_push === 1 || !currentConfig.bot_token || !currentConfig.chat_id) break;
+      const latest = this.dbService.getPostByPostId(post.post_id);
+      if (!latest || latest.push_status !== 1) continue;
+      const match = this.checkPostMatchesWithData(latest, this.dbService.getAllKeywordSubs(), currentConfig)[0];
+      if (!match?.subscription) {
+        this.dbService.updatePostPushStatus(post.post_id, 2);
+        result.skipped++;
+        continue;
       }
-      
-      if (matchedPostsForPush.length > 0) {
-        logger.telegram(`推送: ${pushSuccess} 成功, ${pushFail} 失败`);
+      const delivery = await this.telegramService.deliverPost(latest, match.subscription, true);
+      if (delivery.kind === 'sent') {
+        result.pushed++;
+        continue;
       }
+      const attempts = (latest.push_attempts || 0) + (delivery.kind === 'deferred' ? 0 : 1);
+      const delay = delivery.kind === 'deferred' ? delivery.retryAfterMs : Math.max(delivery.retryAfterMs || 0, [5000, 15000, 45000][Math.min(attempts - 1, 2)]);
+      const retryAt = Date.now() + delay;
+      const retryable = delivery.kind !== 'permanent' && attempts < 4 && retryAt <= (latest.push_retry_until || 0);
+      this.dbService.reschedulePush(latest.post_id, attempts, retryable ? retryAt : null);
+      if (delivery.kind !== 'deferred') result.failed++;
+      if (delivery.kind === 'deferred' || delivery.retryAfterMs) break;
     }
     return result;
   }

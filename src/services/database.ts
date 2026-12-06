@@ -77,16 +77,10 @@ export class DatabaseService {
   }
 
   // 基础配置相关操作
+  // The scheduler, Web API and Telegram commands use different connections.
+  // Read live settings so an edit/stop/resume takes effect on the next cycle.
   getBaseConfig(): BaseConfig | null {
-    const cacheKey = this.getCacheKey('getBaseConfig', []);
-    const cached = this.getFromCache<BaseConfig | null>(cacheKey);
-    if (cached !== null) return cached;
-
-    const result = this.db.query('SELECT * FROM base_config LIMIT 1').get() as BaseConfig | null;
-    
-    // 缓存120秒，配置变化不频繁
-    this.setCache(cacheKey, result, 120000);
-    return result;
+    return this.db.query('SELECT * FROM base_config LIMIT 1').get() as BaseConfig | null;
   }
 
   createBaseConfig(config: Omit<BaseConfig, 'id' | 'created_at' | 'updated_at'>): BaseConfig {
@@ -227,7 +221,8 @@ export class DatabaseService {
 
     const stmt = this.db.query(`
       INSERT INTO posts (post_id, title, memo, category, creator, push_status, sub_id, pub_date, push_date)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?
+      WHERE NOT EXISTS (SELECT 1 FROM posts WHERE post_id = ?)
     `);
 
     // 使用事务进行批量插入
@@ -235,7 +230,7 @@ export class DatabaseService {
       let insertedCount = 0;
       for (const post of posts) {
         try {
-          stmt.run(
+          const insertResult = stmt.run(
             post.post_id,
             post.title,
             post.memo,
@@ -244,9 +239,10 @@ export class DatabaseService {
             post.push_status,
             post.sub_id || null,
             post.pub_date,
-            post.push_date || null
+            post.push_date || null,
+            post.post_id
           );
-          insertedCount++;
+          insertedCount += insertResult.changes;
         } catch (error) {
           logger.error(`插入文章失败 (post_id: ${post.post_id}):`, error);
         }
@@ -295,11 +291,14 @@ export class DatabaseService {
   updatePostPushStatus(postId: number, pushStatus: number, subId?: number, pushDate?: string): void {
     const stmt = this.db.query(`
       UPDATE posts 
-      SET push_status = ?, sub_id = ?, push_date = ?
+      SET push_status = ?, sub_id = ?, push_date = ?,
+          push_retry_at = NULL, push_retry_until = NULL
       WHERE post_id = ?
     `);
     
     stmt.run(pushStatus, subId || null, pushDate || null, postId);
+    this.clearCacheByPattern('getPostsCount');
+    this.clearCacheByPattern('Stats');
   }
 
   getRecentPosts(limit: number = 10): Post[] {
@@ -320,6 +319,22 @@ export class DatabaseService {
     `);
     
     return stmt.all() as Post[];
+  }
+
+  // Status 1 rows without an explicit retry timestamp are never replayed.
+  getDuePushPosts(now = Date.now(), limit = 5): Post[] {
+    return this.db.query(`
+      SELECT * FROM posts
+      WHERE push_status = 1 AND push_retry_at <= ? AND push_retry_until >= ?
+      ORDER BY pub_date DESC, id DESC LIMIT ?
+    `).all(now, now, limit) as Post[];
+  }
+
+  reschedulePush(postId: number, attempts: number, retryAt: number | null): void {
+    this.db.query(`
+      UPDATE posts SET push_attempts = ?, push_retry_at = ?
+      WHERE post_id = ? AND push_status = 1
+    `).run(attempts, retryAt, postId);
   }
 
   // 新增：带分页的文章查询（包含匹配的关键词信息）
@@ -460,12 +475,15 @@ export class DatabaseService {
     pushStatus: number;
     subId?: number;
     pushDate?: string;
+    retryAt?: number;
+    retryUntil?: number;
   }>): void {
     if (updates.length === 0) return;
     
     const stmt = this.db.query(`
       UPDATE posts 
-      SET push_status = ?, sub_id = ?, push_date = ?
+      SET push_status = ?, sub_id = ?, push_date = ?,
+          push_retry_at = ?, push_retry_until = ?, push_attempts = 0
       WHERE post_id = ?
     `);
     
@@ -476,12 +494,16 @@ export class DatabaseService {
           update.pushStatus,
           update.subId || null,
           update.pushDate || null,
+          update.retryAt ?? null,
+          update.retryUntil ?? null,
           update.postId
         );
       }
     });
     
     transaction(updates);
+    this.clearCacheByPattern('getPostsCount');
+    this.clearCacheByPattern('Stats');
   }
 
   // 关键词订阅相关操作
@@ -511,16 +533,7 @@ export class DatabaseService {
   }
 
   getAllKeywordSubs(): KeywordSub[] {
-    const cacheKey = this.getCacheKey('getAllKeywordSubs', []);
-    const cached = this.getFromCache<KeywordSub[]>(cacheKey);
-    if (cached !== null) return cached;
-
-    const stmt = this.db.query('SELECT * FROM keywords_sub ORDER BY created_at DESC');
-    const subscriptions = stmt.all() as KeywordSub[];
-    
-    // 缓存60秒，因为订阅变化不频繁
-    this.setCache(cacheKey, subscriptions, 60000);
-    return subscriptions;
+    return this.db.query('SELECT * FROM keywords_sub ORDER BY created_at DESC, id DESC').all() as KeywordSub[];
   }
 
   deleteKeywordSub(id: number): boolean {
@@ -622,18 +635,8 @@ export class DatabaseService {
   }
 
   getPostsCountByStatus(pushStatus: number): number {
-    const cacheKey = this.getCacheKey('getPostsCountByStatus', [pushStatus]);
-    const cached = this.getFromCache<number>(cacheKey);
-    if (cached !== null) return cached;
-
-    const stmt = this.db.query(`
-      SELECT COUNT(*) as count FROM posts
-      WHERE push_status = ?
-    `);
-    const result = stmt.get(pushStatus) as { count: number };
-    const count = result?.count || 0;
-    this.setCache(cacheKey, count, 30000); // 30秒缓存
-    return count;
+    const result = this.db.query('SELECT COUNT(*) as count FROM posts WHERE push_status = ?').get(pushStatus) as { count: number };
+    return result?.count || 0;
   }
 
   getSubscriptionsCount(): number {

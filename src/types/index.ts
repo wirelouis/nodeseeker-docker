@@ -30,6 +30,9 @@ export interface Post {
   sub_id?: number;
   pub_date: string;
   push_date?: string;
+  push_retry_at?: number | null;
+  push_retry_until?: number | null;
+  push_attempts?: number;
   created_at?: string;
 }
 

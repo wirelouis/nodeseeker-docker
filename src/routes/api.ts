@@ -362,10 +362,9 @@ apiRoutes.delete('/subscriptions/:id', createParamValidationMiddleware(idParamSc
 // 手动抓取 RSS
 apiRoutes.post('/rss/fetch', async (c) => {
     try {
-        const dbService = c.get('dbService');
-        const rssService = new RSSService(dbService);
-
-        const result = await rssService.manualUpdate();
+        const { schedulerService } = await import('../server');
+        if (!schedulerService) return c.json(createErrorResponse('调度服务未启动'), 503);
+        const result = await schedulerService.manualRSSTask();
 
         if (result.success) {
             return c.json(createSuccessResponse(result.data, result.message));

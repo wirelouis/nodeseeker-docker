@@ -283,7 +283,7 @@ export const HomePage: FC = () => {
             <div class="form-group">
               <label for="rssInterval" class="form-label">抓取间隔（秒）</label>
               <input type="number" id="rssInterval" class="input-field" min="10" max="3600" placeholder="60" />
-              <span class="form-hint">最小 10 秒，建议 60 秒以上</span>
+              <span class="form-hint">最小 10 秒；交易监控建议 10–15 秒，常规监控建议 30–60 秒。遇到限流会自动退避。</span>
             </div>
             <div class="form-group">
               <label for="rssProxy" class="form-label">代理地址（可选）</label>

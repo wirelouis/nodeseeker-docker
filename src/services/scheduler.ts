@@ -1,180 +1,157 @@
 import { DatabaseService } from './database';
-import { RSSService } from './rss';
+import { RSSService, RSSHttpError } from './rss';
 import { TelegramPushService } from './telegram/push';
 import { MatcherService } from './matcher';
 import { getEnvConfig } from '../config/env';
 import { logger } from '../utils/logger';
+import type { RSSProcessResult } from '../types';
 
 export class SchedulerService {
     private rssIntervalId?: NodeJS.Timeout;
-    private dbService: DatabaseService;
-    private isRunning: boolean = false;
+    private pushIntervalId?: NodeJS.Timeout;
+    private rssFlight?: Promise<RSSProcessResult>;
+    private pushFlight?: Promise<void>;
+    private isRunning = false;
+    private rssFailures = 0;
+    private rssBackoffUntil = 0;
+    private telegramService: TelegramPushService | null = null;
+    private telegramToken?: string;
 
-    constructor(dbService: DatabaseService) {
-        this.dbService = dbService;
-    }
+    constructor(private dbService: DatabaseService) {}
 
-    /**
-     * 获取 RSS 间隔秒数（从数据库）
-     */
     private getRSSIntervalSeconds(): number {
         const config = this.dbService.getBaseConfig();
-        const seconds = config?.rss_interval_seconds || 60;
-        return Math.max(10, seconds);
+        return Math.min(3600, Math.max(10, config?.rss_interval_seconds || 60));
     }
 
-    /**
-     * 启动所有定时任务
-     */
     start(): void {
-        const envConfig = getEnvConfig();
-
-        logger.scheduler('启动定时任务服务');
-
-        if (envConfig.RSS_CHECK_ENABLED) {
-            this.startRSSTask();
-        }
-
-        logger.success('定时任务服务启动完成');
+        if (this.isRunning || !getEnvConfig().RSS_CHECK_ENABLED) return;
+        this.startRSSTask();
+        this.pushIntervalId = setInterval(() => this.triggerPush(), 2000);
+        this.triggerPush();
+        logger.success('RSS 与推送任务已启动');
     }
 
-    /**
-     * 停止所有定时任务
-     */
     stop(): void {
-        logger.scheduler('停止定时任务服务');
-
-        if (this.rssIntervalId) {
-            clearInterval(this.rssIntervalId);
-            this.rssIntervalId = undefined;
-        }
         this.isRunning = false;
-
-        logger.success('定时任务服务已停止');
+        if (this.rssIntervalId) clearInterval(this.rssIntervalId);
+        if (this.pushIntervalId) clearInterval(this.pushIntervalId);
+        this.rssIntervalId = undefined;
+        this.pushIntervalId = undefined;
+        // In-flight tasks finish without starting a duplicate cycle.
+        logger.scheduler('定时任务服务已停止');
     }
 
-    /**
-     * 启动 RSS 抓取和推送任务
-     */
     private startRSSTask(): void {
-        const intervalSeconds = this.getRSSIntervalSeconds();
-        logger.rss(`启动 RSS 任务，间隔: ${intervalSeconds} 秒`);
-
+        const seconds = this.getRSSIntervalSeconds();
         this.isRunning = true;
-        this.executeRSSTask();
-
-        this.rssIntervalId = setInterval(async () => {
-            if (!this.isRunning) return;
-            await this.executeRSSTask();
-        }, intervalSeconds * 1000);
+        logger.rss(`启动 RSS 任务，间隔: ${seconds} 秒`);
+        const tick = () => {
+            if (!this.isRunning || this.rssFlight || Date.now() < this.rssBackoffUntil) return;
+            void this.fetchNow().catch(() => {});
+        };
+        this.rssIntervalId = setInterval(tick, seconds * 1000);
+        tick();
     }
 
-    /**
-     * 执行 RSS 抓取和推送任务
-     */
-    private async executeRSSTask(): Promise<void> {
-        const startTime = Date.now();
-        logger.task.start('RSS 任务');
-
+    // Manual refresh and scheduled polling share a single in-flight request.
+    async fetchNow(): Promise<RSSProcessResult> {
+        if (this.rssFlight) return this.rssFlight;
+        if (Date.now() < this.rssBackoffUntil) {
+            throw new Error(`RSS 暂停重试，请在 ${Math.ceil((this.rssBackoffUntil - Date.now()) / 1000)} 秒后再试`);
+        }
+        const task = this.performFetch();
+        this.rssFlight = task;
         try {
-            const config = this.dbService.getBaseConfig();
-            if (!config) {
-                logger.task.warn('系统未配置，跳过 RSS 任务');
-                return;
-            }
-
-            const rssService = new RSSService(this.dbService);
-            
-            // 1. 抓取 RSS
-            const rssResult = await rssService.processNewRSSData();
-            if (rssResult.new > 0) {
-                logger.task.info(`新增文章: ${rssResult.new} 篇`);
-            }
-
-            // 2. 匹配和推送
-            const unpushedCount = this.dbService.getPostsCountByStatus(0);
-            if (unpushedCount > 0) {
-                let telegramService: TelegramPushService | null = null;
-                if (config.bot_token) {
-                    try {
-                        telegramService = new TelegramPushService(this.dbService, config.bot_token);
-                    } catch (e) {
-                        logger.warn('Telegram 服务初始化失败，仅执行匹配');
-                    }
-                }
-                const matcherService = new MatcherService(this.dbService, telegramService);
-
-                const pushResult = await matcherService.processUnpushedPosts();
-                logger.task.info(`匹配: ${pushResult.pushed} | 未匹配: ${pushResult.skipped} | 失败: ${pushResult.failed}`);
-            }
-
-            const duration = Date.now() - startTime;
-            logger.task.end('RSS 任务', duration);
-
-        } catch (error) {
-            const duration = Date.now() - startTime;
-            const errorMessage = error instanceof Error ? error.message : String(error);
-            logger.warn(`RSS 任务失败 (${duration}ms): ${errorMessage}`);
+            return await task;
+        } finally {
+            if (this.rssFlight === task) this.rssFlight = undefined;
         }
     }
 
-    /**
-     * 手动执行 RSS 任务
-     */
-    async manualRSSTask(): Promise<{ success: boolean; message: string; data?: any }> {
+    private async performFetch(): Promise<RSSProcessResult> {
+        const started = Date.now();
         try {
-            logger.scheduler('手动执行 RSS 任务');
-            await this.executeRSSTask();
-            return { success: true, message: 'RSS 任务执行成功' };
+            if (!this.dbService.getBaseConfig()) throw new Error('系统未配置');
+            const result = await new RSSService(this.dbService).processNewRSSData();
+            this.rssFailures = 0;
+            this.rssBackoffUntil = 0;
+            if (result.new) logger.rss(`新增 ${result.new} 篇 | 抓取及入库 ${Date.now() - started}ms`);
+            this.triggerPush(); // Never wait for Telegram before the next RSS cycle.
+            return result;
+        } catch (error) {
+            this.rssFailures++;
+            const backoff = Math.min(120000, Math.max(10000, this.getRSSIntervalSeconds() * 1000) * 2 ** Math.min(this.rssFailures - 1, 4));
+            const serverDelay = error instanceof RSSHttpError ? Math.max(error.retryAfterMs, error.status === 429 ? 60000 : 0) : 0;
+            const delay = Math.max(backoff, serverDelay);
+            this.rssBackoffUntil = Date.now() + delay;
+            logger.warn(`RSS 抓取失败，退避 ${Math.ceil(delay / 1000)} 秒: ${error instanceof Error ? error.message : String(error)}`);
+            throw error;
+        }
+    }
+
+    private triggerPush(): void {
+        if (this.pushFlight) return;
+        const task = this.runPush().catch(error => logger.error('匹配或推送任务失败:', error));
+        this.pushFlight = task;
+        void task.finally(() => {
+            if (this.pushFlight === task) this.pushFlight = undefined;
+        });
+    }
+
+    private async runPush(): Promise<void> {
+        const config = this.dbService.getBaseConfig();
+        if (!config) return;
+        const token = config.bot_token || undefined;
+        if (token !== this.telegramToken) {
+            this.telegramService = null;
+            this.telegramToken = undefined;
+            if (token) {
+                try {
+                    this.telegramService = new TelegramPushService(this.dbService, token);
+                    this.telegramToken = token;
+                } catch {
+                    logger.warn('Telegram 初始化失败');
+                }
+            }
+        }
+        const result = await new MatcherService(this.dbService, this.telegramService).processUnpushedPosts();
+        if (result.pushed || result.failed || result.skipped) {
+            logger.task.info(`推送成功: ${result.pushed} | 未匹配: ${result.skipped} | 失败: ${result.failed}`);
+        }
+    }
+
+    async manualRSSTask(): Promise<{ success: boolean; message: string; data?: RSSProcessResult }> {
+        try {
+            const data = await this.fetchNow();
+            return { success: true, message: 'RSS 任务执行成功', data };
         } catch (error) {
             return { success: false, message: `RSS 任务执行失败: ${error}` };
         }
     }
 
-    /**
-     * 获取任务状态
-     */
-    getStatus(): {
-        rssTask: {
-            running: boolean;
-            intervalSeconds: number;
-        };
-    } {
+    getStatus() {
         return {
             rssTask: {
                 running: this.isRunning,
-                intervalSeconds: this.getRSSIntervalSeconds()
+                intervalSeconds: this.getRSSIntervalSeconds(),
+                fetching: !!this.rssFlight,
+                pushing: !!this.pushFlight,
+                backoffUntil: this.rssBackoffUntil || null
             }
         };
     }
 
-    /**
-     * 重启 RSS 任务
-     */
     restartRSSTask(): void {
-        logger.scheduler('重启 RSS 任务');
-        
-        if (this.rssIntervalId) {
-            clearInterval(this.rssIntervalId);
-            this.rssIntervalId = undefined;
-        }
-        this.isRunning = false;
-
-        const envConfig = getEnvConfig();
-        if (envConfig.RSS_CHECK_ENABLED) {
-            this.startRSSTask();
-        }
+        this.stop();
+        this.start();
     }
 
-    /**
-     * 更新 RSS 间隔并重启任务
-     */
     async updateIntervalAndRestart(newIntervalSeconds: number): Promise<{ success: boolean; message: string }> {
         try {
-            const validInterval = Math.max(10, newIntervalSeconds);
+            const validInterval = Math.min(3600, Math.max(10, Math.floor(newIntervalSeconds)));
             this.dbService.updateBaseConfig({ rss_interval_seconds: validInterval });
             this.restartRSSTask();
-
             return { success: true, message: `RSS 间隔已更新为 ${validInterval} 秒` };
         } catch (error) {
             return { success: false, message: `更新间隔失败: ${error}` };
