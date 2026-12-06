@@ -45,10 +45,13 @@ export const keywordSubSchema = z.object({
     keyword1: z.string().max(100, '关键词1不能超过100个字符').optional(),
     keyword2: z.string().max(100, '关键词2不能超过100个字符').optional(),
     keyword3: z.string().max(100, '关键词3不能超过100个字符').optional(),
+    keyword4: z.string().max(100, '关键词4不能超过100个字符').optional(),
+    keyword5: z.string().max(100, '关键词5不能超过100个字符').optional(),
+    exclude_keywords: z.string().max(500, '屏蔽词不能超过500个字符').optional(),
     creator: z.string().max(100, '创建者不能超过100个字符').optional(),
     category: z.string().max(100, '分类不能超过100个字符').optional(),
 }).refine(
-    (data) => data.keyword1 || data.keyword2 || data.keyword3 || data.creator || data.category,
+    (data) => [data.keyword1, data.keyword2, data.keyword3, data.keyword4, data.keyword5, data.creator, data.category].some(value => value?.trim()),
     {
         message: '至少需要提供一个关键词或过滤条件',
     }
@@ -59,6 +62,9 @@ export const keywordSubUpdateSchema = z.object({
     keyword1: z.string().max(100).optional(),
     keyword2: z.string().max(100).optional(),
     keyword3: z.string().max(100).optional(),
+    keyword4: z.string().max(100).optional(),
+    keyword5: z.string().max(100).optional(),
+    exclude_keywords: z.string().max(500).optional(),
     creator: z.string().max(100).optional(),
     category: z.string().max(100).optional(),
 });

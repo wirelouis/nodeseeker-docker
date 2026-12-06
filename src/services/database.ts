@@ -2,6 +2,7 @@ import type { Database } from 'bun:sqlite';
 import { createDatabaseConnection } from '../config/database';
 import type { BaseConfig, Post, KeywordSub } from '../types';
 import { logger } from '../utils/logger';
+import { parseExcludedKeywords } from '../utils/subscription';
 
 export class DatabaseService {
   private queryCache: Map<string, { data: any; timestamp: number; ttl: number }>;
@@ -382,7 +383,7 @@ export class DatabaseService {
         const sub = this.getKeywordSubById(filters.subId);
         if (sub) {
           // 关键词匹配：每个非空关键词必须在标题或内容中出现（AND 关系）
-          const keywords = [sub.keyword1, sub.keyword2, sub.keyword3]
+          const keywords = [sub.keyword1, sub.keyword2, sub.keyword3, sub.keyword4, sub.keyword5]
             .filter(k => k && k.trim().length > 0) as string[];
           
           for (const keyword of keywords) {
@@ -390,6 +391,12 @@ export class DatabaseService {
             params.push(`%${keyword}%`, `%${keyword}%`);
           }
           
+          // 屏蔽词优先：标题和正文任一包含即排除，按字面量匹配。
+          for (const word of parseExcludedKeywords(sub.exclude_keywords)) {
+            conditions.push('(instr(lower(p.title), ?) = 0 AND instr(lower(p.memo), ?) = 0)');
+            params.push(word, word);
+          }
+
           // 作者匹配
           if (sub.creator && sub.creator.trim().length > 0) {
             conditions.push('p.creator LIKE ?');
@@ -416,6 +423,8 @@ export class DatabaseService {
              ks.keyword1 AS sub_keyword1,
              ks.keyword2 AS sub_keyword2,
              ks.keyword3 AS sub_keyword3,
+             ks.keyword4 AS sub_keyword4,
+             ks.keyword5 AS sub_keyword5,
              ks.creator  AS sub_creator,
              ks.category AS sub_category
       FROM posts p
@@ -478,8 +487,8 @@ export class DatabaseService {
   // 关键词订阅相关操作
   createKeywordSub(sub: Omit<KeywordSub, 'id' | 'created_at' | 'updated_at'>): KeywordSub {
     const stmt = this.db.query(`
-      INSERT INTO keywords_sub (keyword1, keyword2, keyword3, creator, category)
-      VALUES (?, ?, ?, ?, ?)
+      INSERT INTO keywords_sub (keyword1, keyword2, keyword3, keyword4, keyword5, exclude_keywords, creator, category)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
       RETURNING *
     `);
 
@@ -487,6 +496,9 @@ export class DatabaseService {
       sub.keyword1 || null,
       sub.keyword2 || null,
       sub.keyword3 || null,
+      sub.keyword4 || null,
+      sub.keyword5 || null,
+      sub.exclude_keywords || null,
       sub.creator || null,
       sub.category || null
     ) as KeywordSub;
@@ -538,6 +550,18 @@ export class DatabaseService {
       updates.push('keyword3 = ?');
       values.push(sub.keyword3 || null);
     }
+    if (sub.keyword4 !== undefined) {
+      updates.push('keyword4 = ?');
+      values.push(sub.keyword4 || null);
+    }
+    if (sub.keyword5 !== undefined) {
+      updates.push('keyword5 = ?');
+      values.push(sub.keyword5 || null);
+    }
+    if (sub.exclude_keywords !== undefined) {
+      updates.push('exclude_keywords = ?');
+      values.push(sub.exclude_keywords || null);
+    }
     if (sub.creator !== undefined) {
       updates.push('creator = ?');
       values.push(sub.creator || null);
@@ -561,7 +585,10 @@ export class DatabaseService {
       RETURNING *
     `);
 
-    return stmt.get(...values) as KeywordSub | null;
+    const result = stmt.get(...values) as KeywordSub | null;
+    this.clearCacheByPattern('KeywordSubs');
+    this.clearCacheByPattern('Subscriptions');
+    return result;
   }
 
   getKeywordSubById(id: number): KeywordSub | null {

@@ -1,6 +1,7 @@
 import { DatabaseService } from './database';
 import { TelegramPushService } from './telegram/push';
 import { logger } from '../utils/logger';
+import { hasExcludedKeyword } from '../utils/subscription';
 import type { Post, KeywordSub, BaseConfig, PushResult } from '../types';
 
 export interface MatchResult {
@@ -118,10 +119,12 @@ export class MatcherService {
     creatorLower?: string;
     categoryLower?: string;
   }, subscription: KeywordSub, config: BaseConfig): MatchResult {
-    const keywords = [subscription.keyword1, subscription.keyword2, subscription.keyword3]
+    const keywords = [subscription.keyword1, subscription.keyword2, subscription.keyword3, subscription.keyword4, subscription.keyword5]
       .filter(k => k && k.trim().length > 0);
 
-    if (keywords.length === 0 && !subscription.creator && !subscription.category) {
+    // 屏蔽词始终检查标题和 RSS 正文，不受仅标题模式影响。
+    if (hasExcludedKeyword(post, subscription.exclude_keywords) ||
+        (keywords.length === 0 && !subscription.creator && !subscription.category)) {
       return {
         matched: false,
         matchedKeywords: [],
@@ -428,6 +431,10 @@ export class MatcherService {
 
       if (!subscription) {
         return { success: false, message: '订阅不存在' };
+      }
+
+      if (hasExcludedKeyword(post, subscription.exclude_keywords)) {
+        return { success: false, message: '文章命中屏蔽词，已取消推送' };
       }
 
       const pushSuccess = await this.telegramService.pushPost(post, subscription);

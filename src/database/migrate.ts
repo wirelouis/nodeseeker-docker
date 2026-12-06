@@ -1,5 +1,5 @@
 import { createDatabaseConnection } from '../config/database';
-import { readFileSync } from 'fs';
+import { existsSync, readFileSync } from 'fs';
 import { join } from 'path';
 import type { Database } from 'bun:sqlite';
 import { logger } from '../utils/logger';
@@ -30,7 +30,7 @@ export class DatabaseMigrator {
       `).all().map((row: any) => row.filename);
 
       // 读取迁移文件
-      const migrationFiles = ['001_initial.sql', '002_add_rss_config.sql', '003_add_telegram_mode.sql'];
+      const migrationFiles = ['001_initial.sql', '002_add_rss_config.sql', '003_add_telegram_mode.sql', '004_extend_keyword_subscriptions.sql'];
 
       for (const filename of migrationFiles) {
         if (executedMigrations.includes(filename)) {
@@ -40,16 +40,17 @@ export class DatabaseMigrator {
 
         logger.task.info(`执行迁移: ${filename}`);
 
-        const migrationPath = join(__dirname, 'migrations', filename);
+        const sourcePath = join(__dirname, 'migrations', filename);
+        const migrationPath = existsSync(sourcePath) ? sourcePath : join(__dirname, '../src/database/migrations', filename);
         const migrationSQL = readFileSync(migrationPath, 'utf-8');
 
-        // 执行迁移
-        this.db.exec(migrationSQL);
-
-        // 记录迁移
-        this.db.query(`
-          INSERT INTO migrations (filename) VALUES (?)
-        `).run(filename);
+        // 在同一事务中执行并记录迁移，失败时完整回滚
+        this.db.transaction(() => {
+          this.db.exec(migrationSQL);
+          this.db.query(`
+            INSERT INTO migrations (filename) VALUES (?)
+          `).run(filename);
+        })();
 
         logger.task.info(`迁移完成: ${filename}`);
       }

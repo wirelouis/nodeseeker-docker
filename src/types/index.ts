@@ -39,6 +39,9 @@ export interface KeywordSub {
   keyword1?: string;
   keyword2?: string;
   keyword3?: string;
+  keyword4?: string;
+  keyword5?: string;
+  exclude_keywords?: string;
   creator?: string;
   category?: string;
   created_at?: string;

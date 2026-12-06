@@ -203,9 +203,18 @@ export const HomePage: FC = () => {
             {/* 第一行：关键词 */}
             <div class="sub-form-row">
               <div class="sub-keywords-inputs">
-                <input type="text" id="keyword1" class="input-field" placeholder="关键词1" />
-                <input type="text" id="keyword2" class="input-field" placeholder="关键词2" />
-                <input type="text" id="keyword3" class="input-field" placeholder="关键词3" />
+                <input type="text" id="keyword1" class="input-field" placeholder="关键词1" maxlength="100" />
+                <input type="text" id="keyword2" class="input-field" placeholder="关键词2" maxlength="100" />
+                <input type="text" id="keyword3" class="input-field" placeholder="关键词3" maxlength="100" />
+                <input type="text" id="keyword4" class="input-field" placeholder="关键词4" maxlength="100" />
+                <input type="text" id="keyword5" class="input-field" placeholder="关键词5" maxlength="100" />
+              </div>
+            </div>
+            <div class="sub-form-row">
+              <div class="sub-form-group">
+                <label class="sub-form-label" for="excludeKeywords">屏蔽词（可选）</label>
+                <input type="text" id="excludeKeywords" class="input-field" placeholder="例如：收, 求购, 已出" maxlength="500" />
+                <small class="sub-exclude-hint">任意屏蔽词出现在标题或 RSS 正文中即跳过此订阅，多个词用逗号分隔。</small>
               </div>
             </div>
             {/* 第二行：作者和分类 */}
@@ -235,7 +244,8 @@ export const HomePage: FC = () => {
             </div>
             {/* 第三行：添加按钮 */}
             <div class="sub-form-row sub-form-row-action">
-              <button type="submit" class="btn btn-primary">添加订阅</button>
+              <button type="submit" id="saveSubBtn" class="btn btn-primary">添加订阅</button>
+              <button type="button" id="cancelSubEditBtn" class="btn" style="display: none;">取消编辑</button>
             </div>
           </form>
 

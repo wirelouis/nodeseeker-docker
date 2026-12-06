@@ -27,7 +27,7 @@ export class TelegramPushService extends TelegramBaseService {
       }
 
       // 构建关键词字符串，用markdown格式的标签包裹
-      const keywords = [matchedSub.keyword1, matchedSub.keyword2, matchedSub.keyword3]
+      const keywords = [matchedSub.keyword1, matchedSub.keyword2, matchedSub.keyword3, matchedSub.keyword4, matchedSub.keyword5]
         .filter(k => k && k.trim().length > 0)
         .join(' ');
 
