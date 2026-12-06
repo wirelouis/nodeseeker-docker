@@ -13,7 +13,8 @@ services:
       - PORT=3010
       - HOST=0.0.0.0
       - DATABASE_PATH=/usr/src/app/data/nodeseeker.db
-      - RSS_URL=${RSS_URL:-https://rss.nodeseek.com/}
+      - RSS_TIMEOUT=${RSS_TIMEOUT:-10000}
+      - RSS_CHECK_ENABLED=${RSS_CHECK_ENABLED:-true}
       - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN}
       - TELEGRAM_WEBHOOK_URL=${TELEGRAM_WEBHOOK_URL}
       - CORS_ORIGINS=${CORS_ORIGINS:-https://your-domain.com}

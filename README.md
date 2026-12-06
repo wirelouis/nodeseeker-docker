@@ -11,9 +11,9 @@
 
 | 功能 | 说明 |
 |------|------|
-| 🔄 自动 RSS 抓取 | 定时抓取 NodeSeek 社区 RSS，支持自定义间隔与代理 |
+| 🔄 自动 RSS 抓取 | 10–3600 秒自定义间隔，独立抓取与推送、失败自动退避 |
 | 🎯 智能关键词匹配 | 最多 5 个关键词（全部匹配）+ 正则表达式，按创建者/分类过滤，支持每条订阅的屏蔽词 |
-| 📱 Telegram 推送 | Bot 实时推送匹配文章，支持命令管理订阅 |
+| 📱 Telegram 推送 | 新帖入库即触发匹配，持久化重试队列、限流保护、耗时日志及命令管理 |
 | 🌐 Web 控制台 | RESTful API + 可视化管理界面 |
 | 🔐 安全认证 | JWT 认证 + 密码加密存储 |
 | 📊 实时统计 | 推送统计与系统监控 |
@@ -33,6 +33,17 @@ docker run -d \
 ```
 
 访问 http://localhost:3010，首次使用时创建管理员账户即可。镜像由本 Fork 的 GitHub Actions 构建；首次发布后若镜像仍为私有，请在 GitHub Packages 中设置公开可见性，或登录 GHCR 后拉取。
+
+### 已部署本 Fork：升级到最新版
+
+先备份数据库，在原 Compose 目录中执行：
+
+```bash
+docker compose pull nodeseeker && docker compose up -d --no-deps nodeseeker
+docker compose logs --tail 100 nodeseeker
+```
+
+保留原项目名、镜像地址、数据卷及配置。启动时自动执行增量迁移 `005_push_retry_queue.sql`。不要执行 `docker compose down -v`。
 
 ### 从原版升级（保留数据）
 
@@ -96,8 +107,8 @@ bun test             # 运行测试
 | `PORT` | `3010` | 服务端口 |
 | `HOST` | `0.0.0.0` | 监听地址 |
 | `CORS_ORIGINS` | `http://localhost:3010` | 允许的跨域源 |
-| `RSS_CHECK_ENABLED` | `true` | 是否启用定时抓取 |
-| `RSS_TIMEOUT` | `10000` | RSS 请求超时（ms） |
+| `RSS_CHECK_ENABLED` | `true` | 是否启用自动抓取及推送任务 |
+| `RSS_TIMEOUT` | `10000` | 完整 RSS 请求超时（毫秒，1000–120000） |
 
 > **RSS 源地址、抓取间隔、代理** 等配置已迁移到数据库，可在 Web 控制台 → **基础设置** 中动态修改。
 
@@ -114,6 +125,14 @@ bun test             # 运行测试
 ## ⚡ 低延迟监控与推送
 
 在 Web 控制台 → RSS 配置中可将抓取间隔设为 10–15 秒（最低 10 秒）。已有配置保持不变，不会擅自提高抓取频率。RSS 抓取与 Telegram 推送独立执行，新文章入库后立即触发匹配，手动刷新与自动轮询共用单一抓取任务。请求失败时退避，遵守 RSS 和 Telegram 的 Retry-After；Telegram 短暂网络故障最多重试三次（共四次发送尝试，10 分钟有效期），只对新版新入队的帖子生效，旧的未推送记录不会被自动重发。网络超时后服务端是否已接受消息有时无法确定，因此不能保证绝对无重复。日志记录抓取、Telegram 请求及发布到发送的耗时；实际通知延迟仍取决于上游 RSS 更新和网络。
+
+独立推送任务每 2 秒检查队列；暂时发送失败按 5 / 15 / 45 秒（或服务端要求的更长等待）重试，最多四次发送尝试。单实例串行发送，私人聊天约 1.1 秒、群组约 3.1 秒最小发送间隔。旧状态 1 记录不自动重发，状态 0 正常匹配。建议单容器运行。
+
+```bash
+docker compose logs -f nodeseeker
+```
+
+日志示例（非实测）：`新增 1 篇 | 抓取及入库 320ms`、`推送成功 #12345 | Telegram 210ms | 发布至发送 7s`。10 秒轮询理论平均等待 5 秒，不含上游 RSS、网络及队列等待。
 
 ## 🤖 Telegram Bot 命令
 
@@ -184,8 +203,8 @@ curl http://localhost:3010/health # 健康检查
 |------|------|
 | [Docker 部署指南](docs/Docker.md) | 详细的 Docker / Compose / 生产部署说明 |
 | [API 文档](API.md) | 完整的 RESTful API 接口文档 |
-| [PWA 文档](PWA.md) | PWA 功能、离线缓存、推送通知 |
-| [PWA 快速入门](PWA-QUICKSTART.md) | PWA 安装与验证 |
+| [CI/CD 文档](docs/CI-CD.md) | 测试与镜像发布 |
+| [更新记录](CHANGELOG.md) | 版本变更 |
 
 ## 🙏 技术栈
 
