@@ -1,6 +1,6 @@
 import type { Database } from 'bun:sqlite';
 import { createDatabaseConnection } from '../config/database';
-import type { BaseConfig, Post, KeywordSub } from '../types';
+import type { BaseConfig, Post, KeywordSub, ParsedPost } from '../types';
 import { logger } from '../utils/logger';
 import { getKeywordGroups, parseExcludedKeywords } from '../utils/subscription';
 
@@ -257,6 +257,42 @@ export class DatabaseService {
     this.clearCacheByPattern('Stats');
     
     return insertedCount;
+  }
+
+  /**
+   * Update changed RSS snapshots. Only previously unmatched posts become pending
+   * again; keep delivered and queued/terminal matches' delivery state intact.
+   * The status transition and content update are atomic, including during a send.
+   */
+  batchUpdateRSSPosts(posts: ParsedPost[]): number {
+    if (!posts.length) return 0;
+    const stmt = this.db.query(`
+      UPDATE posts
+      SET title = ?, memo = ?, category = ?, creator = ?,
+          push_status = CASE WHEN push_status = 2 THEN 0 ELSE push_status END,
+          sub_id = CASE WHEN push_status = 2 THEN NULL ELSE sub_id END,
+          push_date = CASE WHEN push_status = 2 THEN NULL ELSE push_date END,
+          push_retry_at = CASE WHEN push_status = 2 THEN NULL ELSE push_retry_at END,
+          push_retry_until = CASE WHEN push_status = 2 THEN NULL ELSE push_retry_until END,
+          push_attempts = CASE WHEN push_status = 2 THEN 0 ELSE push_attempts END
+      WHERE post_id = ?
+        AND (title IS NOT ? OR memo IS NOT ? OR category IS NOT ? OR creator IS NOT ?)
+    `);
+    const update = this.db.transaction((items: ParsedPost[]) => {
+      let count = 0;
+      for (const { post_id, title, memo, category, creator } of items) {
+        count += stmt.run(title, memo, category, creator, post_id,
+          title, memo, category, creator).changes;
+      }
+      return count;
+    });
+    const count = update(posts);
+    if (count) {
+      this.clearCacheByPattern('posts');
+      this.clearCacheByPattern('getPostsCount');
+      this.clearCacheByPattern('Stats');
+    }
+    return count;
   }
 
   getPostByPostId(postId: number): Post | null {
