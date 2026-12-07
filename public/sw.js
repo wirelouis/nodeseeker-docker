@@ -3,9 +3,9 @@
  * 提供离线缓存和后台同步功能
  */
 
-const CACHE_NAME = 'nodeseeker-v7';
-const STATIC_CACHE = 'nodeseeker-static-v7';
-const DYNAMIC_CACHE = 'nodeseeker-dynamic-v7';
+const CACHE_NAME = 'nodeseeker-v8';
+const STATIC_CACHE = 'nodeseeker-static-v8';
+const DYNAMIC_CACHE = 'nodeseeker-dynamic-v8';
 
 // 预缓存的核心静态资源
 const STATIC_ASSETS = [
