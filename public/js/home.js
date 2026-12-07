@@ -519,7 +519,7 @@ document.addEventListener("DOMContentLoaded", function () {
       Toast.info("正在抓取 RSS...");
       const result = await apiRequest("/api/rss/fetch", { method: "POST" });
       if (result?.success) {
-        Toast.success(`抓取成功，新增 ${result.data.new} 篇文章`);
+        Toast.success(`抓取成功，新增 ${result.data.new} 篇，更新 ${result.data.updated ?? 0} 篇`);
         loadPosts(1, currentFilters);
       } else {
         Toast.error(result?.message || "抓取失败");

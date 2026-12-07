@@ -364,10 +364,19 @@ export class RSSService {
           }
         }
 
+        // Only compare posts currently present in the feed. Preserve original
+        // publication time and skip unchanged snapshots, including pubDate changes.
+        const changedPosts = parsedPosts.filter(post => {
+          const previous = existingPosts.get(post.post_id);
+          return previous && (previous.title !== post.title || previous.memo !== post.memo ||
+            previous.category !== post.category || previous.creator !== post.creator);
+        });
+        const updated = this.dbService.batchUpdateRSSPosts(changedPosts);
+
         return {
           new: newPosts,
-          updated: 0, // RSS 服务不更新现有文章
-          skipped: processed - newPosts - errors,
+          updated,
+          skipped: Math.max(0, processed - newPosts - updated - errors),
         };
       } catch (error) {
         lastError = error as Error;

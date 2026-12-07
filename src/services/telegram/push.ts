@@ -51,6 +51,12 @@ export class TelegramPushService extends TelegramBaseService {
         const latest = this.dbService.getPostByPostId(post.post_id);
         if (latest?.push_status === 3) return { kind: 'sent' };
         if (!latest || latest.push_status !== 1 || (latest.push_retry_until || 0) < Date.now()) return { kind: 'permanent' };
+        // RSS may have changed while waiting for the Telegram rate limiter.
+        // Re-enter the matcher on the next attempt rather than send a stale match.
+        if (latest.title !== post.title || latest.memo !== post.memo ||
+            latest.category !== post.category || latest.creator !== post.creator) {
+          return { kind: 'deferred', retryAfterMs: 1000 };
+        }
         const currentSub = matchedSub.id ? this.dbService.getKeywordSubById(matchedSub.id) : null;
         if (!currentSub || JSON.stringify(currentSub) !== JSON.stringify(matchedSub)) return { kind: 'deferred', retryAfterMs: 1000 };
       }

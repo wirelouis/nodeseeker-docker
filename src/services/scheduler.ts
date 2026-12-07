@@ -78,7 +78,7 @@ export class SchedulerService {
             const result = await new RSSService(this.dbService).processNewRSSData();
             this.rssFailures = 0;
             this.rssBackoffUntil = 0;
-            if (result.new) logger.rss(`新增 ${result.new} 篇 | 抓取及入库 ${Date.now() - started}ms`);
+            if (result.new || result.updated) logger.rss(`新增 ${result.new} 篇 | 更新 ${result.updated} 篇 | 抓取及入库 ${Date.now() - started}ms`);
             this.triggerPush(); // Never wait for Telegram before the next RSS cycle.
             return result;
         } catch (error) {
